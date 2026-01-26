@@ -74,9 +74,6 @@ def main():
     else:
         print("No .txt files found in Datasets.")
 
-    # Tell user taht it can only sort numbers
-    print("Mode: Numeric Sort")
-
     file_input = input(
         f"Please enter the filename to load (or number 1-{len(files)}): ")
 
