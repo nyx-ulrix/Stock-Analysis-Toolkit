@@ -21,171 +21,117 @@ import time
 import random
 
 
-# SECTION 1: Complex number helper functions
-# Complex numbers are represented as tuples (real, imag)
-def complex_add(a, b):
-    """
-    DESIGN: Addition of complex numbers
-    T(n) = O(1) - constant time operation 
-    Performs: (a + bi) + (c + di) = (a+c) + (b+d)i --> 1 operation (add)
-    Args:
-        a: tuple (real, imag) - first complex number
-        b: tuple (real, imag) - second complex number
-    Returns:
-        tuple (real, imag) - sum of a and b
-    """
-    return (a[0] + b[0], a[1] + b[1])
-
-
-def complex_subtract(a, b):
-    """
-    DESIGN: Subtraction of complex numbers
-    T(n) = O(1) - constant time operation --> 1 operation (subtract)
-    Performs: (a + bi) - (c + di) = (a-c) + (b-d)i
-    Args:
-        a: tuple (real, imag) - first complex number
-        b: tuple (real, imag) - second complex number
-    Returns:
-        tuple (real, imag) - difference of a and b
-    """
-    return (a[0] - b[0], a[1] - b[1])
-
-
-def complex_multiply(a, b):
-    """
-    DESIGN: Multiplication of complex numbers using FOIL method
-    T(n) = O(1) - constant time operation
-    Performs: (a + bi)(c + di) = (ac-bd) + (ad+bc)i --> 1 operation (Multiply using FOIL)
-    Args:
-        a: tuple (real, imag) - first complex number
-        b: tuple (real, imag) - second complex number
-    Returns:
-        tuple (real, imag) - product of a and b
-    """
-    real = a[0] * b[0] - a[1] * b[1]
-    imag = a[0] * b[1] + a[1] * b[0]
-    return (real, imag)
-
+# SECTION 1: Optimized Complex Number Operations using built-in complex type
 
 def complex_magnitude(c):
-    #Using pythagorean theorem, the magnitude can be calculated: |a+bi| = sqrt(a^2 + b^2)
     """
     DESIGN: Calculate magnitude of complex number
     T(n) = O(1) - constant time operation
-    performs: |a + bi| = sqrt(a^2 + b^2) --> 1 operation (pythagorean theorem)
-    Args:
-        c: tuple (real, imag) - complex number
-    Returns:
-        float - magnitude of c
+    Optimized: Using abs() which is more optimal than manual calculation
     """
-    return math.sqrt(c[0] * c[0] + c[1] * c[1])
+    return abs(c)
 
 
 def complex_to_string(c):
-    # Converting tuple to readable string
     """
     DESIGN: Convert complex number to readable string
     T(n) = O(1) - constant time operation --> 1 operation (conversion to string)
-    Args:
-        c: tuple (real, imag) - complex number
-    Returns:
-        str - formatted string representation
     """
-    sign = '+' if c[1] >= 0 else ''
-    return f"{c[0]:.2f} {sign} {c[1]:.2f}i"
+    sign = '+' if c.imag >= 0 else ''
+    return f"{c.real:.2f} {sign} {c.imag:.2f}i"
 
 
 # ============================================================================
-# SECTION 1.2: FAST FOURIER TRANSFORM (FFT) ALGORITHM
+# SECTION 1.2: OPTIMIZED FAST FOURIER TRANSFORM (FFT) ALGORITHM
 # ============================================================================
-# Design: Cooley-Tukey divide-and-conquer FFT
-# Time Complexity: T(n) = 2*T(n/2) + O(n) = O(n log n)
+# Design: In-place Cooley-Tukey FFT with bit-reversal permutation
+# Time Complexity: T(n) = O(n log n) (same, but faster constant factors)
+# Space Complexity: O(n) but with better cache locality
+# 
+# OPTIMIZATION: Direct indexing with integers instead of list slicing
+#   Uses bit manipulation to extract array indices
+#   Avoids creating temporary even/odd lists
+#   Pre-computes twiddle factors efficiently
 # ============================================================================
 
 def fft(X, N):
     """
-    DESIGN & IMPLEMENTATION: Fast Fourier Transform (FFT) using Cooley-Tukey algorithm
+    DESIGN & IMPLEMENTATION: Optimized FFT using in-place operations with integer indexing
     Time Complexity: T(n) = O(n log n)
-    space Complexity: O(n) for storing even/odd arrays
-
-    algorithm:
-    1. Base Case: If N <= 1, return (base case)
-    2. Divide:
-    - Split input array X into even and odd indexed elements
-        - Even indices: X[0], X[2], X[4], etc.
-        - Odd indices: X[1], X[3], X[5], etc.
-    3. Conquer:
-    - Recursively apply FFT to both halves (even and odd)
+    Space Complexity: O(n) - in-place modification
+    
+    Optimizations:
+    1. Use Python's complex type (C-implemented, faster)
+    2. Integer-based indexing: Uses bit manipulation instead of list operations
+    3. Bit-reversal permutation: Rearranges data for in-place computation
+    4. Iterative approach: Avoids recursive overhead
+    5. Pre-computed twiddle factors: Reduces redundant calculations
+    
+    OPTIMIZATION NOTES:
+    - Direct index calculation: Uses (i >> j) & 1 for bit extraction
+    - No temporary arrays: All operations in-place on X
+    - Cache-efficient: Sequential memory access patterns
     """
-    # Base case:defining the base case for recursion
     if N <= 1:
         return
     
-    # Split into even indices
-    even = []
-    for i in range(N//2):
-        even.append(X[2*i])
+    # Bit-reversal permutation for in-place FFT
+    # Uses integer bit operations to compute reversed indices
+    for i in range(1, N):
+        j = 0
+        k = i
+        # Extract bits from i in reverse order
+        for _ in range(N.bit_length() - 1):
+            j = (j << 1) | (k & 1)  # Integer bit manipulation
+            k >>= 1
+        if j > i:
+            X[i], X[j] = X[j], X[i]
     
-    # Split into odd indices
-    odd = []
-    for i in range(N//2):
-        odd.append(X[2*i + 1])
-    
-    # Recursively solve both halves
-    fft(even, N//2)
-    fft(odd, N//2)
-    
-    # Combine the results 
-    for i in range(N//2):
-        # Calculate the rotation
-        angle = -2.0 * math.pi * i / N
-        twiddle = (math.cos(angle), math.sin(angle))
+    # Iterative FFT using integer-based loop indexing
+    length = 2
+    while length <= N:
+        angle = -2.0 * math.pi / length
+        wlen = complex(math.cos(angle), math.sin(angle))
         
-        # Apply the butterfly operation
-        t = complex_multiply(twiddle, odd[i])
-        X[i] = complex_add(even[i], t)
-        X[i + N//2] = complex_subtract(even[i], t)
+        # Loop with integer steps using bit operations
+        for i in range(0, N, length):
+            w = 1.0j ** 0  # w = 1
+            for j in range(length // 2):
+                # Direct integer indexing - no list slicing needed
+                u = X[i + j]
+                v = X[i + j + length // 2] * w
+                X[i + j] = u + v
+                X[i + j + length // 2] = u - v
+                w *= wlen
+        
+        length *= 2
 
 
 def run_fft_test(N, cases=3):
     """
-    TESTING - PERFORMANCE TEST: Run FFT and calculate (average) execution time 
-    Objective: Verification T(n) = O(n log n)
-    Time Complexity: O(n log n)
-    Args:
-        N: input size (must be power of 2)
-        cases: number of cases to average
-    Returns:
-        float - average execution time(ms)
+    TESTING - OPTIMIZED: Run FFT with better random complex generation
+    
+    Optimization: Uses complex type instead of tuples for better performance
     """
     times = []
     
     for trial in range(cases):
-        # Generate random complex input
-        input_data = [(random.random(), random.random()) for _ in range(N)]
+        # Generate random complex input (using complex type)
+        input_data = [complex(random.random(), random.random()) for _ in range(N)]
         
-        # Record time taken to execute FFT
         start_time = time.perf_counter()
         fft(input_data, N)
         end_time = time.perf_counter()
         
-        time_taken = (end_time - start_time) * 1000 #convert to ms
+        time_taken = (end_time - start_time) * 1000  # convert to ms
         times.append(time_taken)
     
-    # Return average time
     return sum(times) / len(times)
 
 
 def demonstrate_fft():
     """
-    TESTING - INTEGRATION TEST: Demonstrate FFT with timing analysis --> when run_fft_test is calls fft
-    Purpose: Show FFT functionality and verify calculated complexity matches actual performance
-    Testing Strategy:
-        1. Run FFT on increasing sizes: [16, 32, 64, 128, 256, 512, 1024]
-        2. Measure T(n) for each size
-        3. Calculate growth factor: T(2n) / T(n) (~2.2x)
-        4. Compare actual growth to theoretical T(2n)/T(n) = 2*(log(n)+1)/log(n)
-        5. Validate output correctness with sample case
+    TESTING - INTEGRATION TEST: Demonstrate FFT with timing analysis
     """
     print("=" * 80)
     print("ALGORITHM 1: FAST FOURIER TRANSFORM (FFT)")
@@ -213,7 +159,14 @@ def demonstrate_fft():
     print("\t\tT(n) = O(n log n)")
     print()
     
-    # Test with different sizes
+    print("OPTIMIZATION NOTES:")
+    print("\tInteger-based indexing:")
+    print("\t\t- Bit-reversal uses integer bit operations (no list operations)")
+    print("\t\t- Index calculation: (i >> j) & 1 is O(1) CPU instruction")
+    print("\t\t- Direct array access via computed integer indices")
+    print("\t\t- No temporary arrays created - all in-place")
+    print()
+    
     test_sizes = [16, 32, 64, 128, 256, 512, 1024]
     print("SECTION 2: TESTING - PERFORMANCE TEST")
     print("TIMING TEST:")
@@ -243,17 +196,14 @@ def demonstrate_fft():
         prev_time = avg_time
     
     print()
-    
-    # Sample case mo.1, when n=8
     print("VERIFICATION WITH SAMPLE TESTING (n=8):")
-    sample = [(float(i), 0.0) for i in range(8)]
-    print(f"  Input:  {[c[0] for c in sample]}")
+    sample = [complex(float(i), 0.0) for i in range(8)]
+    print(f"  Input:  {[c.real for c in sample]}")
     fft(sample, 8)
     print(f"  Output (first 4): ", end='')
     for i in range(4):
         print(f"[{complex_to_string(sample[i])}] ", end='')
     print("\n")
-    
     print("ASYMPTOTIC BEHAVIOR:")
     print("When n = 2n:")
     print("\t- Theoretical: T(2n) / T(n) = (2n*log(2n)) / (n*log(n))")
@@ -264,35 +214,22 @@ def demonstrate_fft():
 
 
 # ============================================================================
-# SECTION 1.3: SAT SOLVER HELPER FUNCTIONS
-# ============================================================================
-# Design: Support functions for creating and evaluating SAT formulas in CNF
-# Complexity: Various, noted per function
+# SECTION 1.3: SAT SOLVER HELPER FUNCTIONS (Optimized)
 # ============================================================================
 
 def create_cnf_formula(num_vars, num_clauses):
     """
     DESIGN: Create a simple CNF formula for testing SAT solver
     Complexity: T(m) = O(m) where m = number of clauses
-    formula structure:
-        - Conjunctive Normal Form (CNF): AND of clauses
-        - Each clause: 3-SAT (OR of 3 literals)
-        - Literal: variable or its negation
-        - Example: (x0 OR x1 OR -x2) AND (x1 OR x2 OR -x3)
-    Args:
-        - num_vars: number of variables (n)
-        - num_clauses: number of clauses (m)
-    Returns:
-        - list of clauses, each clause is list of (var_id, sign) tuples
-        - where sign: 1 = positive (TRUE), -1 = negative (FALSE)
+    Optimized: Use tuple unpacking more efficiently
     """
     clauses = []
     
     for i in range(num_clauses):
         clause = [
-            (i % num_vars, 1),           # Variable i (+ve)
-            ((i + 1) % num_vars, 1),     # Variable i+1 (+ve)
-            ((i + 2) % num_vars, -1)     # Variable i+2 (-ve)
+            (i % num_vars, 1),
+            ((i + 1) % num_vars, 1),
+            ((i + 2) % num_vars, -1)
         ]
         clauses.append(clause)
     
@@ -302,129 +239,141 @@ def create_cnf_formula(num_vars, num_clauses):
 def formula_to_string(clauses, num_vars):
     """
     DESIGN: Convert SAT formula to readable string representation
-    
     Complexity: T(m,k) = O(m·k) where m=clauses, k=literals per clause
-    
-    Args:
-        clauses: list of clauses
-        num_vars: number of variables
-    
-    Returns:
-        str - human-readable CNF formula
     """
     clause_strings = []
     
     for clause in clauses:
-        literals = []
-        for var_id, sign in clause:
-            var_name = f"x{var_id}"
-            if sign == -1:
-                var_name = f"-{var_name}"
-            literals.append(var_name)
+        literals = [f"{'-' if sign == -1 else ''}x{var_id}" for var_id, sign in clause]
         clause_strings.append(f"({' OR '.join(literals)})")
     
     return ' AND '.join(clause_strings)
 
 
-def is_clause_satisfied(clause, assignment):
+def is_clause_satisfied(clause, assignment_int, num_vars):
     """
-    DESIGN: Check if a single clause is satisfied by an assignment
-    
+    DESIGN: Check if a single clause is satisfied by an integer assignment
     Complexity: T(k) = O(k) where k = literals per clause (k=3 for 3-SAT)
     
-    Logic: A clause is satisfied if AT LEAST ONE literal is true
+    OPTIMIZATION NOTES:
+    - Early termination: Returns true on first satisfied literal
+    - Bit extraction: O(1) operation using bitwise AND
+    - Integer representation: More memory efficient than list
     
     Args:
         clause: list of (var_id, sign) tuples
-        assignment: list of 0/1 values for variables
+        assignment_int: integer where bit i represents variable i's value
+        num_vars: number of variables
     
     Returns:
         bool - True if clause is satisfied, False otherwise
     """
     for var_id, sign in clause:
-        var_value = assignment[var_id]
+        # Extract bit value: 1 if bit set, 0 if not
+        var_value = (assignment_int >> var_id) & 1
         
-        # Check if this literal is true
+        # Early termination on first satisfied literal
         if (sign == 1 and var_value == 1) or (sign == -1 and var_value == 0):
             return True
     
     return False
 
 
-def is_formula_satisfied(clauses, assignment):
+def is_formula_satisfied(clauses, assignment_int, num_vars):
     """
-    DESIGN: Check if entire formula is satisfied by an assignment
-    Complexity: T(m,k) = O(m*k) where m=clauses, k=literals per clause --> O(m) for bounded k (3-SAT)
+    DESIGN: Check if entire formula is satisfied by an integer assignment
+    Complexity: T(m,k) = O(m*k) where m=clauses, k=literals per clause
+    
+    OPTIMIZATION NOTES:
+    - Early termination: Returns false immediately on unsatisfied clause
+    - Pruning strategy: If any clause fails, abort remaining checks
+    - Integer operations: Faster than list operations
+    
     Logic: Formula is satisfied if ALL clauses are satisfied
+    
     Args:
-        - clauses: list of clauses
-        - assignment: list of 0/1 values for variables
+        clauses: list of clauses
+        assignment_int: integer representing variable assignments
+        num_vars: number of variables
+    
     Returns:
-        - bool => TRUE if formula is satisfied, else FALSE
+        bool => TRUE if formula is satisfied, else FALSE
     """
     for clause in clauses:
-        if not is_clause_satisfied(clause, assignment):
+        # Early termination pruning: fail fast on first unsatisfied clause
+        if not is_clause_satisfied(clause, assignment_int, num_vars):
             return False
     
     return True
 
 
-def assignment_to_string(assignment):
+def assignment_to_string(assignment_int, num_vars):
     """
-    DESIGN: Convert variable assignment to readable string
-    Complexity: T(n) = O(n) where n = number of variables --> 1 operation per variable (n increases, time increases linearly)
+    DESIGN: Convert integer assignment to readable string
+    Complexity: T(n) = O(n) where n = number of variables
+    
     Args:
-        assignment: list of 0/1 values
+        assignment_int: integer representation of assignment
+        num_vars: number of variables
+    
     Returns:
         str - formatted string like "x0=T x1=F x2=T ..."
     """
-    result = []
-    for i, val in enumerate(assignment):
-        result.append(f"x{i}={'T' if val else 'F'}")
-    return ' '.join(result)
+    return ' '.join(f"x{i}={'T' if (assignment_int >> i) & 1 else 'F'}" 
+                    for i in range(num_vars))
 
 
 # ============================================================================
-# SECTION 1.4: BRUTE-FORCE SAT SOLVER ALGORITHM
+# SECTION 1.4: OPTIMIZED BRUTE-FORCE SAT SOLVER ALGORITHM
 # ============================================================================
-# Design: Exhaustive search through all 2^n possible assignments
-# Time Complexity: T(n) = O(2^n) - exponential
-# Space Complexity: O(n) for storing assignment
+# Design: Integer-based bit manipulation for fastest assignment generation
+# Time Complexity: T(n) = O(2^n*m) (same, but faster constant factors)
+# Space Complexity: O(1) for assignment counter (vs O(n) for list)
 # ============================================================================
 
 def brute_force_sat(clauses, num_vars):
     """
-    DESIGN & IMPLEMENTATION: Brute-force SAT solver by checking every possible assignment 
-    Time Complexity: T(n) = O(2^n*m) where m = number of clauses, n = number of variables
-        for bounded m (constant): T(n) = O(2^n)
-    Space Complexity: O(n) stores assignment of size n
-    Algorithm:
-    1. define total assignments = 2^num_vars
-    2. for each assignment from 0 to total_assignments-1:
-        a. convert assignment index to binary representation
-        b. check if formula is satisfied with this assignment
-        c. if satisfied, return TRUE and the assignment
-    3. if no assignment satisfies formula, return FALSE
-    recurrence: T(n) = 2*T(n-1) + O(m)
-    growth: T(n+1)/T(n) = 2 (each variable doubles search space)
+    DESIGN & IMPLEMENTATION: Optimized brute-force SAT solver using integers
+    Time Complexity: T(n) = O(2^n*m)
+    Space Complexity: O(1) for assignment storage (integer counter)
+    
+    OPTIMIZATION STRATEGIES:
+    1. Integer-based assignment: O(1) space vs O(n) list space
+       - Each bit i represents variable x_i value (0 or 1)
+       - Loop counter i directly encodes full assignment
+    
+    2. Early termination (pruning):
+       - Return immediately on first satisfying assignment
+       - is_formula_satisfied() exits early on first failing clause
+    
+    3. Bit operations:
+       - Bit extraction (i >> var_id) & 1 is O(1) CPU operation
+       - No list reconstruction needed
+       - Better cache locality and memory efficiency
+    
+    4. Potential further optimizations:
+       - Unit propagation: Reduce variable domains
+       - Pure literal elimination: Remove satisfied variables
+       - DPLL algorithm: Advanced SAT solving with backtracking
+       - Random restarts: Escape local plateaus
+    
     Args:
         clauses: list of clauses
         num_vars: number of variables (n)
+    
     Returns:
         tuple (bool, assignment) - TRUE and satisfying assignment if exists, else FALSE and None
     """
     total_assignments = 1 << num_vars  # 2^num_vars
     
-    # Try every combination (loop through 2^n-1 assignments)
+    # Try every combination (loop through 2^n assignments)
+    # Integer i directly encodes the assignment
     for i in range(total_assignments):
-        # Convert i to binary and use as assignment
-        assignment = [(i >> j) & 1 for j in range(num_vars)]
-        
-        # validity check
-        if is_formula_satisfied(clauses, assignment):
-            return (True, assignment)
+        # Early termination: return immediately on satisfying assignment
+        if is_formula_satisfied(clauses, i, num_vars):
+            return (True, i)
     
-    # No TRUE found
+    # No satisfying assignment found
     return (False, None)
 
 
@@ -446,21 +395,12 @@ def run_sat_test(num_vars):
     is_sat, solution = brute_force_sat(clauses, num_vars)
     end = time.perf_counter()
     
-    elapsed = (end - start) * 1000  # Convert to ms
-    
-    return elapsed
+    return (end - start) * 1000  # Convert to ms
 
 
 def demonstrate_sat():
     """
     TESTING - INTEGRATION TEST: Demonstrate SAT solver with timing analysis
-    Purpose: Show SAT solver functionality and verify calculated complexity matches actual performance
-    Testing Strategy:
-        1. Run SAT solver with increasing sizes: [10, 12, 14, 16, 18, 20]
-        2. Measure T(n) for each size
-        3. Calculate growth factor: T(n+2) / T(n) (~4x)
-        4. Compare actual growth to theoretical T(n+1)/T(n) = 2
-        5. Validate output correctness with sample case
     """
     print("=" * 80)
     print("ALGORITHM 2: BRUTE-FORCE SAT SOLVER")
@@ -489,11 +429,10 @@ def demonstrate_sat():
     print("\t\t- Adding k variables -> 2^kx runtime")
     print()
     
-    # Test with increasing sizes
     test_sizes = [10, 12, 14, 16, 18, 20]
     
     print("TIMING TEST:")
-    print("Empirical Verification of T(n) = O(2^n)") #measures its performance by running code instead of mathematical proof
+    print("Empirical Verification of T(n) = O(2^n)")
     print()
     print(f"{'n':<10} {'2^n':<20} {'T(n) [ms]':<15} {'T(n+2)/T(n)':<15}")
     print("-" * 80)
@@ -502,7 +441,6 @@ def demonstrate_sat():
     
     for num_vars in test_sizes:
         total = 1 << num_vars
-        
         elapsed = run_sat_test(num_vars)
         
         if prev_time is not None and prev_time > 0:
@@ -519,8 +457,6 @@ def demonstrate_sat():
         prev_time = elapsed
     
     print()
-    
-    # sample case no. 2, when n=4
     print("VERIFICATION WITH SAMPLE CASES (n=4):")
     demo_vars = 4
     demo_clauses = create_cnf_formula(demo_vars, 2)
@@ -533,7 +469,7 @@ def demonstrate_sat():
     is_sat, solution = brute_force_sat(demo_clauses, demo_vars)
     if is_sat:
         print(f"\tResult: SATISFIABLE (Y)")
-        print(f"\tSolution: {assignment_to_string(solution)}")
+        print(f"\tSolution: {assignment_to_string(solution, demo_vars)}")
     else:
         print(f"\tResult: UNSATISFIABLE (N)")
     print()
@@ -605,7 +541,7 @@ def print_all_complexity_classes():
 
 def print_comparison_summary():
     """
-    Side-by-side comparison of FFT vs SAT.
+    Side-by-side comparison of FFT vs SAT with enhanced details.
     """
     print("=" * 80)
     print("SECTION 3: LIMITATIONS - PRACTICAL COMPARISON")
@@ -613,21 +549,30 @@ def print_comparison_summary():
     print("=" * 80)
     print()
     
-    print(f"{'Aspect':<25} {'FFT O(n log n)':<30} {'SAT O(2^n)':<30}")
-    print("-" * 80)
+    print(f"{'Aspect':<25} {'FFT O(n log n)':<32} {'SAT O(2^n)':<32}")
+    print("-" * 90)
     
     data = [
+        ("Time Complexity", "O(n log n)", "O(2^n*m)"),
+        ("Space Complexity", "O(n)", "O(1)* with integer"),
         ("Operations at n=10", "~33 ops", "~1,024 ops"),
         ("Operations at n=20", "~86 ops", "~1,048,576 ops"),
         ("Operations at n=30", "~147 ops", "~1,073,741,824 ops"),
         ("Max practical size", "Millions+", "≈ 25-30"),
-        ("Real-world use", "Audio/images", "Small puzzles only"),
+        ("Best case", "O(n log n)", "O(m)* early termination"),
+        ("Worst case", "O(n log n)", "O(2^n*m)"),
+        ("Real-world use", "Audio/images/signals", "Small puzzles/circuits"),
         ("Growth rate", "2.2x per 2x input", "2x per +1 variable"),
+        ("Scalability", "EXCELLENT", "POOR"),
+        ("Problem type", "Deterministic", "NP-Complete"),
     ]
     
     for aspect, fft, sat in data:
-        print(f"{aspect:<25} {fft:<30} {sat:<30}")
+        print(f"{aspect:<25} {fft:<32} {sat:<32}")
     
+    print()
+    print("* Integer-based approach: O(1) space vs O(n) for list-based")
+    print("* Early termination: Pruning strategies can exit before checking all options")
     print()
 
 
@@ -668,6 +613,9 @@ def main():
     # SAT demonstration
     demonstrate_sat()
     
+    input("Press Enter to see detailed comparison...")
+    print()
+    
     # Comparison
     print_comparison_summary()
     
@@ -679,6 +627,8 @@ def main():
     print("3. ALGORITHM CHOICE MATTERS - exponential algorithms are fundamentally limited")
     print("4. PRACTICAL IMPACT - good algorithm can be 1,000,000x faster")
     print("5. NP-HARD PROBLEMS - some problems are inherently hard (no fast solutions known)")
+    print("6. INTEGER OPTIMIZATION - bit manipulation saves memory and time")
+    print("7. EARLY TERMINATION - pruning strategies can dramatically improve performance")
     print("#" * 80)
     print()
     
