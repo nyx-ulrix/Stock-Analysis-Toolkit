@@ -8,10 +8,9 @@ Centralized utility module for loading and managing datasets across all question
 
 
 def get_datasets_dir():
-    """Returns the path to the Datasets directory."""
-    # Use path relative to this script file to work on any device/location
-    path = os.path.dirname(__file__)
-    return path if path else '.'
+    """Returns the absolute path to the Datasets directory."""
+    # Assuming this script is inside the Datasets folder
+    return os.path.dirname(os.path.abspath(__file__))
 
 
 def get_dataset_files(dataset_dir=None):
