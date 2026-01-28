@@ -1,32 +1,33 @@
 import math
-
+import time
 
 def mrt_system_monitor(n, depth=0):
     """
     Simulates MRT monitoring using (T(n) = 3T(n/2) + log n)
     """
-    x = "  " * depth
-
-    # Base case
     if n <= 1:
-        print(f"{x}Base case: One MRT sensor analyzed")
-        return 1
-
-    print(f"{x}Analyzing {n} MRT sensors")
-
+        print(f"{'  ' * depth}Base case: Analyzed 1 MRT sensor")
+        return 1.0
+    
+    print(f"{'  ' * depth}Analyzing {n} MRT sensors (depth {depth})")
+    
     # Three diff recursive modules
-    x1 = mrt_system_monitor(n // 2, depth + 1)  # Tracks hte integrity
-    x2 = mrt_system_monitor(n // 2, depth + 1)  # Power diagnostics
-    x3 = mrt_system_monitor(n // 2, depth + 1)  # Signalling checks
+    start = time.time()
+    s1 = mrt_system_monitor(n // 2, depth + 1)  # Track integrity
+    t1 = time.time(); print(f"{'  ' * depth}Track: {t1-start:.4f}s")
+    
+    s2 = mrt_system_monitor(n // 2, depth + 1)  # Power Diagnostics
+    t2 = time.time(); print(f"{'  ' * depth}Power: {t2-t1:.4f}s")
 
-    # Logarithmic calculation
-    combined = math.log2(n)
-    print(f"{x}Accumulating results (log2({n}) = {combined:.2f})")
+    s3 = mrt_system_monitor(n // 2, depth + 1)  # Signaling checks
+    t3 = time.time(); print(f"{'  ' * depth}Signaling: {t3-t2:.4f}s")
+    
+    combine_time = math.log2(n) * 0.001  # Simulate O(lg n)
+    total = s1 + s2 + s3 + combine_time
+    print(f"{'  ' * depth}Combine (log ({n}) = {math.log2(n):.2f}): {combine_time:.4f}s, Total score: {total:.2f}")
+    return total
 
-    return x1 + x2 + x3 + combined
-
-
-n = 8  # 8 MRT sensors along a line segment
+n = 8 # Number of MRT sensors
 mrt_system_monitor(n)
 
 
