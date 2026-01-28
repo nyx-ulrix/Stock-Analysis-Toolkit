@@ -1,88 +1,77 @@
 """
 ================================================================================
-Question 2a
+ Question 2a
 Algorithm Complexity Analysis: Linearithmic O(n log n) vs Exponential O(2^n)
 ================================================================================
 
 
 Description:
-This program showcases two different algorithms and compares their time complexities.
-Fast-Fourier Transform (FFT) and brute-force SAT solver were used to demonstrate the fundamental differences in algorithmic efficiency.
-Algorithms:
-    1. Linearithmic O(n log n) - Fast Fourier Transform
-    2. Exponential O(2^n) - Brute-Force SAT Solver
+    This program demonstrates and compares two algorithms with vastly different 
+    time complexities to illustrate the impact of algorithm selection.
 
-How to run:
-    python Question2.py
+    1. Fast-Fourier Transform (FFT) - O(n log n)
+       - Efficient algorithm for signal processing
+       - Scales well with input size (linearithmic growth)
+       - Uses Divide & Conquer strategy
+
+    2. Brute-Force SAT Solver - O(2^n)
+       - Solves Boolean Satisfiability problem by checking all assignments
+       - Scales poorly (exponential growth)
+       - Becomes impractical for small inputs (n > 20)
+
+Algorithm Complexity:
+    FFT:
+        - Time: O(n log n)
+        - Space: O(n)
+        - Recurrence: T(n) = 2T(n/2) + O(n)
+
+    SAT Solver:
+        - Time: O(2^n * m) where m is clauses
+        - Space: O(1) (iterative integer implementation)
+        - Recurrence: T(n) = 2T(n-1) + O(1)
+
+Key Features:
+    - Real-time benchmarking of both algorithms
+    - Integration with real dataset loading
+    - Empirical verification of theoretical complexity
+    - Direct comparison showing the "Complexity Wall" of exponential algorithms
+
+Data Structures Used:
+1. COMPLEX NUMBERS (Python built-in)
+    - Purpose: Represent signal data for FFT
+    - Operations: Add, Subtract, Multiply, Magnitude
+
+2. BITWISE INTEGERS
+    - Purpose: Efficiently represent SAT variable assignments
+    - Optimization: Uses O(1) bitwise ops instead of O(n) list access
+
+Input:
+    - Datasets from ../Datasets/ folder (loaded automatically)
+    - Internal test cases for verification
+
+Output:
+    - Timing tables for both algorithms
+    - Complexity growth factor analysis
+    - Satisfiability results for sample formulas
+    - Comparative summary
+
+================================================================================
 """
-
+from Datasets.DatasetLoader import load_dataset, get_dataset_files, get_datasets_dir
 import math
 import time
 import random
 import os
+import sys
+
+# Add parent directory to path to import Datasets
+sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
+
 
 # ============================================================================
 # SECTION 0: DATASET LOADING UTILITIES
 # ============================================================================
-
-
-def load_dataset(filepath):
-    """
-    DESIGN: Load numerical dataset from file
-    Complexity: T(n) = O(n) where n = number of data points
-
-    Supports formats:
-    - One number per line
-    - Space/comma separated numbers on each line
-
-    Args:
-        filepath: path to dataset file
-
-    Returns:
-        list - numerical data points
-    """
-    data = []
-    try:
-        with open(filepath, 'r') as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                # Try to parse as single number or space-separated
-                values = line.replace(',', ' ').split()
-                for val in values:
-                    try:
-                        data.append(float(val))
-                    except ValueError:
-                        continue
-        return data
-    except FileNotFoundError:
-        print(f"Error: Dataset file not found: {filepath}")
-        return []
-
-
-def get_dataset_files(dataset_dir):
-    """
-    DESIGN: Discover all dataset files in directory
-    Complexity: T(m) = O(m) where m = number of files
-
-    Args:
-        dataset_dir: path to datasets folder
-
-    Returns:
-        dict - filename -> filepath mapping
-    """
-    datasets = {}
-    if not os.path.exists(dataset_dir):
-        print(f"Warning: Dataset directory not found: {dataset_dir}")
-        return datasets
-
-    for filename in os.listdir(dataset_dir):
-        if filename.endswith('.txt'):
-            filepath = os.path.join(dataset_dir, filename)
-            datasets[filename] = filepath
-
-    return datasets
+# (Replaced by DatasetLoader.py imports)
 
 
 def prepare_fft_dataset(data, target_size=None):
@@ -237,11 +226,16 @@ def fft(X, N):
         length *= 2
 
 
-def run_fft_test(input_data, cases=3):
+def run_fft_test(N, cases=3):
     """
-    TESTING - OPTIMIZED: Run FFT with better random complex generation
+    TESTING - OPTIMIZED: Run FFT with random complex generation
 
-    Optimization: Uses complex type instead of tuples for better performance
+    Args:
+        N: Size of input (must be power of 2)
+        cases: Number of test runs to average
+
+    Returns:
+        float: Average execution time in milliseconds
     """
     times = []
 
@@ -251,7 +245,7 @@ def run_fft_test(input_data, cases=3):
                       for _ in range(N)]
 
         start_time = time.perf_counter()
-        fft(test_data, N)
+        fft(input_data, N)
         end_time = time.perf_counter()
 
         time_taken = (end_time - start_time) * 1000  # convert to ms
@@ -260,18 +254,61 @@ def run_fft_test(input_data, cases=3):
     return sum(times) / len(times)
 
 
+def demonstrate_fft_synthetic():
+    """
+    Fallback FFT demonstration using synthetic data
+    Used when no datasets are available
+    """
+    print("TIMING TEST (Synthetic Data):")
+    print("Empirical Verification of T(n) = O(n log n)")
+    print()
+
+    test_sizes = [16, 32, 64, 128, 256, 512, 1024]
+
+    print(f"{'n':<12} {'T(n) ms':<15} {'log(n)':<12} {'n*log(n)':<15} {'Growth Factor':<15}")
+    print("-" * 80)
+
+    prev_time = None
+    for N in test_sizes:
+        avg_time = run_fft_test(N, cases=3)
+        log_n = math.log2(N)
+        theoretical = N * log_n
+
+        if prev_time is not None and prev_time > 0:
+            growth = avg_time / prev_time
+        else:
+            growth = 0
+
+        print(f"{N:<12} {avg_time:<15.6f} {log_n:<12.2f} {theoretical:<15.0f} ", end='')
+        if growth > 0:
+            print(f"{growth:.3f}x")
+        else:
+            print("--")
+
+        prev_time = avg_time
+    print()
+
+
 def demonstrate_fft_with_datasets(dataset_dir):
     """
     TESTING - INTEGRATION TEST: Demonstrate FFT with real datasets
+    Shows FFT performance on actual data files from Datasets directory
     """
+    print("="*80)
+    print("ALGORITHM 1: FAST FOURIER TRANSFORM (FFT)")
+    print("COMPLEXITY: O(n log n) - LINEARITHMIC")
+    print("="*80)
+    print()
+
     # Load dataset files from the Datasets directory
     datasets = get_dataset_files(dataset_dir)
 
     if not datasets:
         print("No datasets found to demonstrate FFT.")
+        print("Using synthetic test instead...")
+        demonstrate_fft_synthetic()
         return
 
-    print("SECTION 2: TESTING - PERFORMANCE TEST")
     print("TIMING TEST:")
     print("Empirical Verification of T(n) = O(n log n)")
     print()
@@ -279,7 +316,8 @@ def demonstrate_fft_with_datasets(dataset_dir):
         f"{'Dataset':<20} {'Size':<10} {'T(n) [ms]':<15} {'log_2(n)':<12} {'n*log_2(n)':<15}")
     print("-" * 80)
 
-    for filename, filepath in datasets.items():
+    # Limit to 5 datasets
+    for filename, filepath in list(datasets.items())[:5]:
         data = load_dataset(filepath)
         if not data:
             continue
@@ -298,8 +336,9 @@ def demonstrate_fft_with_datasets(dataset_dir):
             f"{filename:<20} {N:<10} {time_taken:<15.6f} {log_n:<12.2f} {theoretical:<15.0f}")
 
     print()
-    print("VERIFICATION WITH SAMPLE TESTING (n=8):")
+    print("VERIFICATION WITH SAMPLE (n=8):")
     sample = [complex(float(i), 0.0) for i in range(8)]
+    print(f"  Input: {[f'{c.real:.1f}' for c in sample[:4]]}...")
     fft(sample, 8)
     print(f"  Output (first 4): ", end='')
     for i in range(4):
@@ -499,7 +538,8 @@ def demonstrate_sat():
 
     for num_vars in test_sizes:
         total = 1 << num_vars
-        elapsed = run_sat_test(num_vars)
+        num_clauses = num_vars - 2  # Standard clause generation logic from original code
+        elapsed = run_sat_test(num_vars, num_clauses)
 
         if prev_time is not None and prev_time > 0:
             growth = elapsed / prev_time
@@ -546,6 +586,25 @@ def print_comparison_summary():
     print(f"{'Aspect':<25} {'FFT O(n log n)':<32} {'SAT O(2^n)':<32}")
     print("-" * 90)
 
+    data = [
+        ("Complexity", "O(n log n)", "O(2^n)"),
+        ("n=10", "~33 ops", "1,024 ops"),
+        ("n=20", "~86 ops", "1,048,576 ops"),
+        ("n=30", "~147 ops", "1 BILLION ops"),
+        ("Max practical", "Millions", "~25-30"),
+        ("Real world use", "Audio/images", "Small puzzles"),
+    ]
+
+    for aspect, fft, sat in data:
+        print(f"{aspect:<25} {fft:<32} {sat:<32}")
+
+    print()
+    print("KEY INSIGHTS:")
+    print("  1. FFT scales well - can handle millions of elements")
+    print("  2. SAT struggles beyond n=30")
+    print("  3. Algorithm choice can make 1,000,000x difference")
+    print("  4. Not all problems have efficient solutions (NP-hard)")
+    print("=" * 80)
     print()
 
 
@@ -564,9 +623,7 @@ def main():
     """
 
     # Setup dataset directory
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    dataset_dir = os.path.join(script_dir, '..', 'Datasets')
-    dataset_dir = os.path.abspath(dataset_dir)
+    dataset_dir = get_datasets_dir()
 
     print(f"Using datasets from: {dataset_dir}")
     print()

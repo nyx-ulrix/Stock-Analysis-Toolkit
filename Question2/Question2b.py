@@ -44,6 +44,7 @@ Output:
 import math
 import time
 
+
 def mrt_system_monitor(n, depth=0):
     """
     Simulates MRT monitoring using (T(n) = 3T(n/2) + log n)
@@ -53,22 +54,37 @@ def mrt_system_monitor(n, depth=0):
         return 1.0
 
     print(f"{'  ' * depth}Analyzing {n} MRT sensors (depth {depth})")
-    
+
     # Three diff recursive modules
     start = time.time()
     s1 = mrt_system_monitor(n // 2, depth + 1)  # Track integrity
-    t1 = time.time(); print(f"{'  ' * depth}Track: {t1-start:.4f}s")
-    
+    t1 = time.time()
+    print(f"{'  ' * depth}Track: {t1-start:.4f}s")
+
     s2 = mrt_system_monitor(n // 2, depth + 1)  # Power Diagnostics
-    t2 = time.time(); print(f"{'  ' * depth}Power: {t2-t1:.4f}s")
+    t2 = time.time()
+    print(f"{'  ' * depth}Power: {t2-t1:.4f}s")
 
     s3 = mrt_system_monitor(n // 2, depth + 1)  # Signaling checks
-    t3 = time.time(); print(f"{'  ' * depth}Signaling: {t3-t2:.4f}s")
-    
+    t3 = time.time()
+    print(f"{'  ' * depth}Signaling: {t3-t2:.4f}s")
+
     combine_time = math.log2(n) * 0.001  # Simulate O(lg n)
     total = s1 + s2 + s3 + combine_time
     print(f"{'  ' * depth}Combine (log ({n}) = {math.log2(n):.2f}): {combine_time:.4f}s, Total score: {total:.2f}")
     return total
+
+
+def main():
+    print("Running Recurrence Simulation T(n) = 3T(n/2) + log n")
+    print("-" * 50)
+
+    # Run simulation with n=8 as per description
+    n = 8
+    print(f"Simulation for n = {n}:")
+    mrt_system_monitor(n)
+
+    print("\nSimulation Complete.")
 
 
 if __name__ == "__main__":

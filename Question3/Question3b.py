@@ -1,6 +1,6 @@
 """
 ================================================================================
-Question 3b
+INF1008 Assignment 1 - Question 3b
 Bucket Sort Implementation
 ================================================================================
 
@@ -23,7 +23,7 @@ Bucket Selection Strategy:
     - Too few buckets leads to uneven distribution, slower sorting
     - Too many buckets leads to  memory overhead, diminishing returns
 
-Chekclist:
+Checklist:
     - Stable sorting (preserves relative order of equal elements)
     - Handles floating-point numbers
     - Adaptive bucket count based on input size
@@ -70,9 +70,13 @@ Output:
 ================================================================================
 """
 
-import re
+from Datasets.DatasetLoader import load_dataset, get_dataset_files, get_datasets_dir
 import os
 import time
+import sys
+
+# Add parent directory to path to import Datasets
+sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
 
 def bucket_sort(input_list, verbose=False):
@@ -140,41 +144,28 @@ def bucket_sort(input_list, verbose=False):
     return sorted_list
 
 
-def loadDataToList(inputFilename):
-    """Load numeric data from text file."""
-    filepath = os.path.abspath(inputFilename)
-    if not os.path.exists(filepath):
-        raise FileNotFoundError(f"File not found: {filepath}")
-
-    with open(filepath, 'r', encoding='utf-8') as f:
-        content = f.read()
-
-    elements = re.split(r'\s+', content.strip())
-    return [elem for elem in elements if elem]
+# Removed redundant loadDataToList function as it is now imported from DatasetLoader
 
 
 def main():
     # Get script and dataset directories
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    dataset_dir = os.path.join(os.path.dirname(script_dir), 'Datasets')
+    dataset_dir = get_datasets_dir()
 
     # Create directory if it doesn't exist
     if not os.path.exists(dataset_dir):
         print(f"Warning: Dataset directory not found at {dataset_dir}")
-        print("Looking for files in current directory instead...")
-        dataset_dir = script_dir
+        return
 
     print(f"Looking for datasets in: {dataset_dir}")
 
-    # List available files
-    files = []
-    if os.path.exists(dataset_dir):
-        files = [f for f in os.listdir(dataset_dir) if f.endswith('.txt')]
+    # List available files using DatasetLoader utility
+    datasets = get_dataset_files(dataset_dir)
+    files = sorted(list(datasets.keys()))
 
     if files:
         print("\nAvailable datasets:")
         for i, f in enumerate(files):
-            file_path = os.path.join(dataset_dir, f)
+            file_path = datasets[f]
             size = os.path.getsize(file_path)
             print(f"{i + 1}. {f} ({size:,} bytes)")
         print()
@@ -189,7 +180,7 @@ def main():
 
     # Resolve file path
     if file_input.isdigit() and 1 <= int(file_input) <= len(files):
-        dataFileName = os.path.join(dataset_dir, files[int(file_input) - 1])
+        dataFileName = datasets[files[int(file_input) - 1]]
     elif not os.path.exists(file_input) and os.path.exists(os.path.join(dataset_dir, file_input)):
         dataFileName = os.path.join(dataset_dir, file_input)
 
@@ -207,15 +198,11 @@ def main():
     print(f"\nLoading file: {loaded_name}")
 
     try:
-        # Load data
-        raw_data = loadDataToList(dataFileName)
+        # Load data using DatasetLoader
+        processed_data = load_dataset(dataFileName)
 
-        # Convert to numeric
-        try:
-            processed_data = [float(x) for x in raw_data]
-        except ValueError:
-            print(
-                "Error: Dataset contains non-numeric values. Only numeric data is supported.")
+        if not processed_data:
+            print("Error: Dataset is empty or contains non-numeric values.")
             return
 
         # Print dataset statistics

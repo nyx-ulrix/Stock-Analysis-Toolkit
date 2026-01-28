@@ -1,6 +1,59 @@
+"""
+================================================================================
+INF1008 Assignment 1 - Question 3a
+Stable vs Unstable Sorting Analysis (Merge Sort vs Quick Sort)
+================================================================================
+
+
+Description:
+    This program compares Merge Sort (Stable) and Quick Sort (Unstable)
+    to demonstrate the concept of sorting stability.
+
+    - Stability: Preserves the relative order of records with equal keys.
+    - Test: Uses (key, id) pairs where 'key' is used for sorting and 'id'
+      tracks the original position.
+
+Algorithm Complexity:
+    Merge Sort:
+        - Time: O(n log n) always
+        - Space: O(n) auxiliary space
+        - Stability: Stable (<= comparisons)
+
+    Quick Sort (Lomuto Partition):
+        - Time: O(n log n) avg, O(n^2) worst case
+        - Space: O(log n) stack space
+        - Stability: Unstable (swaps across long distances)
+
+Key Features:
+    - Custom Record class to track stability
+    - Implementation of both sorting algorithms
+    - Stability checker function
+    - Worst-case performance tests (Sorted, Reverse, Identical)
+    - Large scale performance benchmark (n=1,000,000)
+
+Data Structures Used:
+1. ARRAY/LIST
+    - Purpose: Storage of Records
+2. CUSTOM RECORD CLASS
+    - key: Sort criterion
+    - id: Original index (stability tracker)
+
+Input:
+    - Generated random datasets
+    - Worst-case pattern datasets
+
+Output:
+    - Execution time for both algorithms
+    - Stability verification (True/False)
+    - Demonstration on small n=10 dataset
+
+================================================================================
+"""
+
 import random
 import time
 from dataclasses import dataclass
+
 
 @dataclass
 class Record:
@@ -81,6 +134,8 @@ def is_stable(sorted_arr):
                 return False
         last_by_key[rec.key] = rec.id
     return True
+
+
 def demo_small_dataset():
     print("=== Small demo with n = 10 ===")
 
@@ -121,6 +176,8 @@ def demo_small_dataset():
     print_records("After UNSTABLE quicksort:", quick_input)
     print("Quick sort stable? ", is_stable(quick_input))
     print()
+
+
 def run_and_report(name, arr):
     from copy import deepcopy
 
@@ -153,6 +210,8 @@ def run_and_report(name, arr):
     print(f"Quick sort time: {end - start:.4f} s")
     print("Quick sort stable? ", is_stable(quick_arr))
     print("\n")
+
+
 def worst_case_tests():
     n = 50_000   # choose a size that runs comfortably on your machine
 
@@ -191,8 +250,6 @@ def main():
     end = time.time()
     print(f"Quick sort took {end - start:.4f} seconds on {n} records")
     print("Quick sort stable? ", is_stable(data_for_quick))
-
-
 
 
 if __name__ == "__main__":

@@ -1,8 +1,65 @@
+"""
+================================================================================
+INF1008 Assignment 1 - Question 1
+Polynomial Linked List Operations
+================================================================================
+
+
+Description:
+    This code implements a Polynomial using a Singly Linked List data structure.
+    It supports creating polynomial terms, combining like terms, removing specific
+    terms, displaying the polynomial in mathematical notation, and evaluating
+    for a given value of x.
+
+Algorithm Complexity:
+    Time Complexity:
+        - Insertion/Creation: O(n) per term, where n is existing terms
+        - Remove: O(n) to find and remove term
+        - Evaluation: O(n) to traverse and compute
+        - Display: O(n) to traverse and format
+
+    Space Complexity: O(n) where n is number of terms in polynomial
+
+Key Features:
+    - Dynamic term insertion sorted by exponent (descending)
+    - Automatic combination of like terms (e.g. 2x^2 + 3x^2 -> 5x^2)
+    - Efficient traversal for display and evaluation
+    - Handling of edge cases (coefficient 0, special exponents 0 and 1)
+
+Data Structures Used:
+1. LINKED LIST (Primary ADT)
+    - Purpose: Store polynomial terms dynamically
+    - Node Structure:
+        * coeff (int): Coefficient of the term
+        * exp (int): Exponent of the term
+        * next (Node): Pointer to next term
+    - Why Linked List?:
+        * Efficient insertion/deletion at any position
+        * Dynamic size handling (unlike arrays)
+        * Natural representation of sparse polynomials
+
+Input:
+    - Number of terms
+    - Pairs of (coefficient, exponent) for each term
+    - Exponent to remove
+    - Value of x for evaluation
+
+Output:
+    - Formatted polynomial string
+    - Modified polynomial after removal
+    - Calculated result for given x
+
+================================================================================
+"""
+import random  # for benchmarks
+
+
 class Node:
     def __init__(self, coeff, exp):
         self.coeff = coeff
         self.exp = exp
-        self.next = None #links to next node/term
+        self.next = None  # links to next node/term
+
 
 class PolyList:
     def __init__(self):
@@ -47,8 +104,6 @@ class PolyList:
                 return
             current = current.next
 
-
-
     def display(self):
         current = self.head
         terms = []
@@ -74,25 +129,24 @@ class PolyList:
 
         return result
 
-p = PolyList()
-values = int(input("Enter number of terms: "))
 
-for i in range(values):
-    coeff = int(input(f"Enter coefficient of term {i + 1}: "))
-    exp = int(input(f"Enter exponent of term {i + 1}: "))
-    p.append(coeff, exp)
+if __name__ == "__main__":
+    p = PolyList()
+    values = int(input("Enter number of terms: "))
 
-print("\nPolynomial equation:")
-p.display()
+    for i in range(values):
+        coeff = int(input(f"Enter coefficient of term {i + 1}: "))
+        exp = int(input(f"Enter exponent of term {i + 1}: "))
+        p.append(coeff, exp)
 
-remove_exp = int(input("\nEnter exponent of term to remove: "))
-p.remove_term(remove_exp)
+    print("\nPolynomial equation:")
+    p.display()
 
-print("\nPolynomial after removal:")
-p.display()
+    remove_exp = int(input("\nEnter exponent of term to remove: "))
+    p.remove_term(remove_exp)
 
-x = int(input("\nEnter value of x to evaluate polynomial: "))
-print("Polynomial value:", p.evaluate(x))
+    print("\nPolynomial after removal:")
+    p.display()
 
-
-
+    x = int(input("\nEnter value of x to evaluate polynomial: "))
+    print("Polynomial value:", p.evaluate(x))
