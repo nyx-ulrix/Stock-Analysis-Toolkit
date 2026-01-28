@@ -3,10 +3,10 @@
  Question 2a
 Algorithm Complexity Analysis: Linearithmic O(n log n) vs Exponential O(2^n)
 ================================================================================
-
+ 
 Name: Faris
 Student ID: 
-
+ 
 Description:
     This program demonstrates and compares two algorithms with vastly different 
     time complexities to illustrate the impact of algorithm selection.
@@ -59,15 +59,20 @@ Output:
 
 ================================================================================
 """
-from Datasets.DatasetLoader import load_dataset, get_dataset_files, get_datasets_dir
+
+import os
+import sys
 import math
 import time
 import random
-import os
-import sys
 
-# Add parent directory to path to import Datasets
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
+# Ensure project root (parent of this file's directory) is on sys.path
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(CURRENT_DIR)
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+from Datasets.DatasetLoader import load_dataset, get_dataset_files, get_datasets_dir
 
 
 # ============================================================================

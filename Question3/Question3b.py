@@ -3,10 +3,10 @@
 INF1008 Assignment 1 - Question 3b
 Bucket Sort Implementation
 ================================================================================
-
+ 
 Name: Malcolm Liew Jia En
 Student ID: 2502260
-
+ 
 Description:
     This code implements the Bucket Sort algorithm for sorting numeric data.
     Bucket sort distributes elements into buckets, sorts each bucket individually,
@@ -18,7 +18,7 @@ Algorithm Complexity:
         - Best Case: O(n + k) with uniform distribution
         - Worst Case: O(n²) when all elements map to one bucket
     
-
+ 
 Bucket Selection Strategy:
     Uses square root n buckets (optimal balance between distribution and overhead)
     - Too few buckets leads to uneven distribution, slower sorting
@@ -71,13 +71,17 @@ Output:
 ================================================================================
 """
 
-from Datasets.DatasetLoader import load_dataset, get_dataset_files, get_datasets_dir
 import os
-import time
 import sys
+import time
 
-# Add parent directory to path to import Datasets
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
+# Ensure project root (parent of this file's directory) is on sys.path
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(CURRENT_DIR)
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+from Datasets.DatasetLoader import load_dataset, get_dataset_files, get_datasets_dir
 
 
 def bucket_sort(input_list, verbose=False):
