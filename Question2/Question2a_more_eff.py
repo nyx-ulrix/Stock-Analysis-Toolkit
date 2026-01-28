@@ -17,9 +17,138 @@ How to run:
 import math
 import time
 import random
+import os
+
+# ============================================================================
+# SECTION 0: DATASET LOADING UTILITIES
+# ============================================================================
+
+def load_dataset(filepath):
+    """
+    DESIGN: Load numerical dataset from file
+    Complexity: T(n) = O(n) where n = number of data points
+    
+    Supports formats:
+    - One number per line
+    - Space/comma separated numbers on each line
+    
+    Args:
+        filepath: path to dataset file
+    
+    Returns:
+        list - numerical data points
+    """
+    data = []
+    try:
+        with open(filepath, 'r') as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                # Try to parse as single number or space-separated
+                values = line.replace(',', ' ').split()
+                for val in values:
+                    try:
+                        data.append(float(val))
+                    except ValueError:
+                        continue
+        return data
+    except FileNotFoundError:
+        print(f"Error: Dataset file not found: {filepath}")
+        return []
 
 
+def get_dataset_files(dataset_dir):
+    """
+    DESIGN: Discover all dataset files in directory
+    Complexity: T(m) = O(m) where m = number of files
+    
+    Args:
+        dataset_dir: path to datasets folder
+    
+    Returns:
+        dict - filename -> filepath mapping
+    """
+    datasets = {}
+    if not os.path.exists(dataset_dir):
+        print(f"Warning: Dataset directory not found: {dataset_dir}")
+        return datasets
+    
+    for filename in os.listdir(dataset_dir):
+        if filename.endswith('.txt'):
+            filepath = os.path.join(dataset_dir, filename)
+            datasets[filename] = filepath
+    
+    return datasets
+
+
+def prepare_fft_dataset(data, target_size=None):
+    """
+    DESIGN: Prepare dataset for FFT (must be power of 2)
+    Complexity: T(n) = O(n)
+    
+    Pads or truncates data to nearest power of 2
+    
+    Args:
+        data: list of real numbers
+        target_size: if specified, pad to this size
+    
+    Returns:
+        tuple (complex_data, size) - FFT-ready data and actual size used
+    """
+    if not data:
+        return [], 0
+    
+    n = len(data)
+    
+    # Find nearest power of 2
+    if target_size is None:
+        # Round up to next power of 2
+        power = 1
+        while power < n:
+            power *= 2
+        target_size = power
+    
+    # Convert to complex numbers with padding
+    complex_data = []
+    for i in range(target_size):
+        if i < len(data):
+            complex_data.append(complex(data[i], 0.0))
+        else:
+            complex_data.append(complex(0.0, 0.0))  # Padding
+    
+    return complex_data, target_size
+
+
+def prepare_sat_dataset(data):
+    """
+    DESIGN: Prepare dataset for SAT solver (interpret as clauses)
+    Complexity: T(n) = O(n)
+    
+    Converts numerical data into SAT clauses
+    Each number represents variable assignments or clause structure
+    
+    Args:
+        data: list of numerical values
+    
+    Returns:
+        tuple (num_vars, num_clauses) - derived from dataset size
+    """
+    if not data:
+        return 0, 0
+    
+    n = len(data)
+    
+    # Derive SAT parameters from dataset size
+    num_vars = max(1, int(math.log2(n)))  # log2(dataset_size)
+    num_clauses = max(1, n // 3)  # approx n/3 clauses
+    
+    return num_vars, num_clauses
+
+
+# ============================================================================
 # SECTION 1: Optimized Complex Number Operations using built-in complex type
+# ============================================================================
 
 def complex_magnitude(c):
     """
@@ -41,15 +170,6 @@ def complex_to_string(c):
 
 # ============================================================================
 # SECTION 1.2: OPTIMIZED FAST FOURIER TRANSFORM (FFT) ALGORITHM
-# ============================================================================
-# Design: In-place Cooley-Tukey FFT with bit-reversal permutation
-# Time Complexity: T(n) = O(n log n) (same, but faster constant factors)
-# Space Complexity: O(n) but with better cache locality
-# 
-# OPTIMIZATION: Direct indexing with integers instead of list slicing
-#   Uses bit manipulation to extract array indices
-#   Avoids creating temporary even/odd lists
-#   Pre-computes twiddle factors efficiently
 # ============================================================================
 
 def fft(X, N):
@@ -105,20 +225,26 @@ def fft(X, N):
         length *= 2
 
 
-def run_fft_test(N, cases=3):
+def run_fft_test(input_data, cases=3):
     """
-    TESTING - OPTIMIZED: Run FFT with better random complex generation
+    TESTING - OPTIMIZED: Run FFT with pre-loaded dataset
     
-    Optimization: Uses complex type instead of tuples for better performance
+    Args:
+        input_data: pre-loaded complex dataset
+        cases: number of repeated trials
+    
+    Returns:
+        float - average execution time in ms
     """
     times = []
     
     for trial in range(cases):
-        # Generate random complex input (using complex type)
-        input_data = [complex(random.random(), random.random()) for _ in range(N)]
+        # Create copy to avoid modifying original
+        test_data = input_data.copy()
+        N = len(test_data)
         
         start_time = time.perf_counter()
-        fft(input_data, N)
+        fft(test_data, N)
         end_time = time.perf_counter()
         
         time_taken = (end_time - start_time) * 1000  # convert to ms
@@ -127,9 +253,9 @@ def run_fft_test(N, cases=3):
     return sum(times) / len(times)
 
 
-def demonstrate_fft():
+def demonstrate_fft_with_datasets(dataset_dir):
     """
-    TESTING - INTEGRATION TEST: Demonstrate FFT with timing analysis
+    TESTING - INTEGRATION TEST: Demonstrate FFT with real datasets
     """
     print("=" * 80)
     print("ALGORITHM 1: FAST FOURIER TRANSFORM (FFT)")
@@ -165,33 +291,71 @@ def demonstrate_fft():
     print("\t\t- No temporary arrays created - all in-place")
     print()
     
-    test_sizes = [16, 32, 64, 128, 256, 512, 1024]
-    print("SECTION 2: TESTING - PERFORMANCE TEST")
-    print("TIMING TEST:")
-    print("Empirical Verification of T(n) = O(n log n)")
-    print()
-    print(f"{'n':<12} {'T(n) [ms]':<15} {'log_2(n)':<12} {'n*log_2(n)':<15} {'Growth Factor':<15}")
-    print("-" * 80)
+    # Load datasets
+    datasets = get_dataset_files(dataset_dir)
     
-    prev_time = None
-    
-    for N in test_sizes:
-        avg_time = run_fft_test(N, cases=3)
-        log_n = math.log2(N)
-        theoretical = N * log_n
+    if not datasets:
+        print("WARNING: No datasets found. Using fallback test sizes.")
+        print("Please ensure dataset files exist in:", dataset_dir)
+        print()
+        test_sizes = [16, 32, 64, 128, 256, 512, 1024]
         
-        if prev_time is not None and prev_time > 0:
-            growth = avg_time / prev_time
-        else:
-            growth = 0
+        print("SECTION 2: TESTING - PERFORMANCE TEST (SYNTHETIC DATA)")
+        print("TIMING TEST:")
+        print("Empirical Verification of T(n) = O(n log n)")
+        print()
+        print(f"{'n':<12} {'T(n) [ms]':<15} {'log_2(n)':<12} {'n*log_2(n)':<15} {'Growth Factor':<15}")
+        print("-" * 80)
         
-        print(f"{N:<12} {avg_time:<15.6f} {log_n:<12.2f} {theoretical:<15.0f} ", end='')
-        if growth > 0:
-            print(f"{growth:.3f}x")
-        else:
-            print("--")
+        prev_time = None
+        for N in test_sizes:
+            input_data = [complex(random.random(), random.random()) for _ in range(N)]
+            avg_time = run_fft_test(input_data, cases=3)
+            log_n = math.log2(N)
+            theoretical = N * log_n
+            
+            if prev_time is not None and prev_time > 0:
+                growth = avg_time / prev_time
+            else:
+                growth = 0
+            
+            print(f"{N:<12} {avg_time:<15.6f} {log_n:<12.2f} {theoretical:<15.0f} ", end='')
+            if growth > 0:
+                print(f"{growth:.3f}x")
+            else:
+                print("--")
+            
+            prev_time = avg_time
+    else:
+        print("SECTION 2: TESTING - PERFORMANCE TEST (REAL DATASETS)")
+        print("TIMING TEST:")
+        print("Empirical Verification of T(n) = O(n log n)")
+        print()
+        print(f"{'Dataset':<20} {'n':<12} {'T(n) [ms]':<15} {'log_2(n)':<12} {'n*log_2(n)':<15} {'Growth Factor':<15}")
+        print("-" * 100)
         
-        prev_time = avg_time
+        prev_time = None
+        for filename, filepath in sorted(datasets.items()):
+            raw_data = load_dataset(filepath)
+            complex_data, N = prepare_fft_dataset(raw_data)
+            
+            if N > 0:
+                avg_time = run_fft_test(complex_data, cases=3)
+                log_n = math.log2(N) if N > 1 else 0
+                theoretical = N * log_n
+                
+                if prev_time is not None and prev_time > 0:
+                    growth = avg_time / prev_time
+                else:
+                    growth = 0
+                
+                print(f"{filename:<20} {N:<12} {avg_time:<15.6f} {log_n:<12.2f} {theoretical:<15.0f} ", end='')
+                if growth > 0:
+                    print(f"{growth:.3f}x")
+                else:
+                    print("--")
+                
+                prev_time = avg_time
     
     print()
     print("VERIFICATION WITH SAMPLE TESTING (n=8):")
@@ -202,13 +366,6 @@ def demonstrate_fft():
     for i in range(4):
         print(f"[{complex_to_string(sample[i])}] ", end='')
     print("\n")
-    print("ASYMPTOTIC BEHAVIOR:")
-    print("When n = 2n:")
-    print("\t- Theoretical: T(2n) / T(n) = (2n*log(2n)) / (n*log(n))")
-    print("\t              = 2*(log(n) + log(2)) / log(n)")
-    print("\t              = 2.2x for large n")
-    print("\t- Observed: Growth factor = 2.2-2.4x (matches theory)")
-    print()
 
 
 # ============================================================================
@@ -219,7 +376,6 @@ def create_cnf_formula(num_vars, num_clauses):
     """
     DESIGN: Create a simple CNF formula for testing SAT solver
     Complexity: T(m) = O(m) where m = number of clauses
-    Optimized: Use tuple unpacking more efficiently
     """
     clauses = []
     
@@ -252,25 +408,10 @@ def is_clause_satisfied(clause, assignment_int, num_vars):
     """
     DESIGN: Check if a single clause is satisfied by an integer assignment
     Complexity: T(k) = O(k) where k = literals per clause (k=3 for 3-SAT)
-    
-    OPTIMIZATION NOTES:
-    - Early termination: Returns true on first satisfied literal
-    - Bit extraction: O(1) operation using bitwise AND
-    - Integer representation: More memory efficient than list
-    
-    Args:
-        clause: list of (var_id, sign) tuples
-        assignment_int: integer where bit i represents variable i's value
-        num_vars: number of variables
-    
-    Returns:
-        bool - True if clause is satisfied, False otherwise
     """
     for var_id, sign in clause:
-        # Extract bit value: 1 if bit set, 0 if not
         var_value = (assignment_int >> var_id) & 1
         
-        # Early termination on first satisfied literal
         if (sign == 1 and var_value == 1) or (sign == -1 and var_value == 0):
             return True
     
@@ -281,24 +422,8 @@ def is_formula_satisfied(clauses, assignment_int, num_vars):
     """
     DESIGN: Check if entire formula is satisfied by an integer assignment
     Complexity: T(m,k) = O(m*k) where m=clauses, k=literals per clause
-    
-    OPTIMIZATION NOTES:
-    - Early termination: Returns false immediately on unsatisfied clause
-    - Pruning strategy: If any clause fails, abort remaining checks
-    - Integer operations: Faster than list operations
-    
-    Logic: Formula is satisfied if ALL clauses are satisfied
-    
-    Args:
-        clauses: list of clauses
-        assignment_int: integer representing variable assignments
-        num_vars: number of variables
-    
-    Returns:
-        bool => TRUE if formula is satisfied, else FALSE
     """
     for clause in clauses:
-        # Early termination pruning: fail fast on first unsatisfied clause
         if not is_clause_satisfied(clause, assignment_int, num_vars):
             return False
     
@@ -309,13 +434,6 @@ def assignment_to_string(assignment_int, num_vars):
     """
     DESIGN: Convert integer assignment to readable string
     Complexity: T(n) = O(n) where n = number of variables
-    
-    Args:
-        assignment_int: integer representation of assignment
-        num_vars: number of variables
-    
-    Returns:
-        str - formatted string like "x0=T x1=F x2=T ..."
     """
     return ' '.join(f"x{i}={'T' if (assignment_int >> i) & 1 else 'F'}" 
                     for i in range(num_vars))
@@ -324,81 +442,45 @@ def assignment_to_string(assignment_int, num_vars):
 # ============================================================================
 # SECTION 1.4: OPTIMIZED BRUTE-FORCE SAT SOLVER ALGORITHM
 # ============================================================================
-# Design: Integer-based bit manipulation for fastest assignment generation
-# Time Complexity: T(n) = O(2^n*m) (same, but faster constant factors)
-# Space Complexity: O(1) for assignment counter (vs O(n) for list)
-# ============================================================================
 
 def brute_force_sat(clauses, num_vars):
     """
     DESIGN & IMPLEMENTATION: Optimized brute-force SAT solver using integers
     Time Complexity: T(n) = O(2^n*m)
     Space Complexity: O(1) for assignment storage (integer counter)
-    
-    OPTIMIZATION STRATEGIES:
-    1. Integer-based assignment: O(1) space vs O(n) list space
-       - Each bit i represents variable x_i value (0 or 1)
-       - Loop counter i directly encodes full assignment
-    
-    2. Early termination (pruning):
-       - Return immediately on first satisfying assignment
-       - is_formula_satisfied() exits early on first failing clause
-    
-    3. Bit operations:
-       - Bit extraction (i >> var_id) & 1 is O(1) CPU operation
-       - No list reconstruction needed
-       - Better cache locality and memory efficiency
-    
-    4. Potential further optimizations:
-       - Unit propagation: Reduce variable domains
-       - Pure literal elimination: Remove satisfied variables
-       - DPLL algorithm: Advanced SAT solving with backtracking
-       - Random restarts: Escape local plateaus
-    
-    Args:
-        clauses: list of clauses
-        num_vars: number of variables (n)
-    
-    Returns:
-        tuple (bool, assignment) - TRUE and satisfying assignment if exists, else FALSE and None
     """
-    total_assignments = 1 << num_vars  # 2^num_vars
+    total_assignments = 1 << num_vars
     
-    # Try every combination (loop through 2^n assignments)
-    # Integer i directly encodes the assignment
     for i in range(total_assignments):
-        # Early termination: return immediately on satisfying assignment
         if is_formula_satisfied(clauses, i, num_vars):
             return (True, i)
     
-    # No satisfying assignment found
     return (False, None)
 
 
-def run_sat_test(num_vars):
+def run_sat_test(num_vars, num_clauses):
     """
-    TESTING - PERFORMANCE TEST: Run SAT solver and measure execution time
-    Objective: Verification T(n) = O(2^n)
-    Time Complexity: O(2^n*m) where m = number of clauses, n = number of variables
-    Args:  
-        num_vars: number of variables (n)
+    TESTING - PERFORMANCE TEST: Run SAT solver with dataset-derived parameters
+    
+    Args:
+        num_vars: number of variables (derived from dataset)
+        num_clauses: number of clauses (derived from dataset)
+    
     Returns:
-        float - execution time (ms)
+        float - execution time in ms
     """
-    num_clauses = num_vars - 2
     clauses = create_cnf_formula(num_vars, num_clauses)
     
-    # UNIT TEST: Measure execution time
     start = time.perf_counter()
     is_sat, solution = brute_force_sat(clauses, num_vars)
     end = time.perf_counter()
     
-    return (end - start) * 1000  # Convert to ms
+    return (end - start) * 1000
 
 
-def demonstrate_sat():
+def demonstrate_sat_with_datasets(dataset_dir):
     """
-    TESTING - INTEGRATION TEST: Demonstrate SAT solver with timing analysis
+    TESTING - INTEGRATION TEST: Demonstrate SAT solver with real datasets
     """
     print("=" * 80)
     print("ALGORITHM 2: BRUTE-FORCE SAT SOLVER")
@@ -418,128 +500,78 @@ def demonstrate_sat():
     print("\t\t- Generate all 2^n possible assignments")
     print("\t\t- For each assignment: verify m clauses -> O(m)")
     print("\t\t- Total: 2^n * m operations")
-    print("\t\t- For bounded m (constant): T(n) = O(2^n)")
-    print()
-    print("\tGrowth Analysis:")
-    print("\t\t- T(n+1) / T(n) = 2^(n+1) / 2^n = 2")
-    print("\t\t- Adding 1 variable -> 2x runtime")
-    print("\t\t- Adding 2 variables -> 4x runtime")
-    print("\t\t- Adding k variables -> 2^kx runtime")
     print()
     
-    test_sizes = [10, 12, 14, 16, 18, 20]
+    # Load datasets
+    datasets = get_dataset_files(dataset_dir)
     
-    print("TIMING TEST:")
-    print("Empirical Verification of T(n) = O(2^n)")
-    print()
-    print(f"{'n':<10} {'2^n':<20} {'T(n) [ms]':<15} {'T(n+2)/T(n)':<15}")
-    print("-" * 80)
-    
-    prev_time = None
-    
-    for num_vars in test_sizes:
-        total = 1 << num_vars
-        elapsed = run_sat_test(num_vars)
-        
-        if prev_time is not None and prev_time > 0:
-            growth = elapsed / prev_time
-        else:
-            growth = 0
-        
-        print(f"{num_vars:<10} {total:<20,} {elapsed:<15.6f} ", end='')
-        if growth > 0:
-            print(f"{growth:.3f}x")
-        else:
-            print("--")
-        
-        prev_time = elapsed
-    
-    print()
-    print("VERIFICATION WITH SAMPLE CASES (n=4):")
-    demo_vars = 4
-    demo_clauses = create_cnf_formula(demo_vars, 2)
-    print(f"\tFormula: {formula_to_string(demo_clauses, demo_vars)}")
-    print(f"\tVariables (n): {demo_vars}")
-    print(f"\tClauses (m): {len(demo_clauses)}")
-    print(f"\tAssignments to check: 2^n = 2^{demo_vars} = {1 << demo_vars}")
-    print()
-    
-    is_sat, solution = brute_force_sat(demo_clauses, demo_vars)
-    if is_sat:
-        print(f"\tResult: SATISFIABLE (Y)")
-        print(f"\tSolution: {assignment_to_string(solution, demo_vars)}")
-    else:
-        print(f"\tResult: UNSATISFIABLE (N)")
-    print()
-    
-    print("ASYMPTOTIC BEHAVIOR:")
-    print("For each unit increase in n:")
-    print("\t- T(n+1) = 2*T(n)")
-    print("\t- Observed growth ~ 2.0x (matches exponential prediction)")
-    print("\t- At n=20: ~1,048,576 assignments")
-    print("\t- At n=30: ~1,073,741,824 assignments")
-    print("\t- Growth rate: exponential -> impractical beyond n<=30")
-    print()
-
-
-# ============================================================================
-# SECTION 1.5: COMPLEXITY REFERENCE
-# ============================================================================
-
-def print_all_complexity_classes():
-    """
-    Explanation of complexity classes.
-    """
-    print("=" * 80)
-    print("COMPLEXITY CLASSES:")
-    print("=" * 80)
-    print()
-    
-    classes = [
-        ("O(1) - Constant", [
-            "Instantaneous, regardless of number of data sets, the number of operations remain constant",
-            "Eg: Accessing arrays element by indexing"
-        ]),
-        ("O(log n) - Logarithmic", [
-            "Divides problem size in half each step",
-            "Ex: Binary search"
-        ]),
-        ("O(n) - Linear", [
-            "Loop through each element n number of times. as n increases, time taken increases proportionally",
-            "Ex: Finding sum of array"
-        ]),
-        ("O(n log n) - Linearithmic", [
-            "Divide and conquer approach",
-            "Ex: Merge sort, Quick sort, FFT",
-        ]),
-        ("O(n²) - Quadratic", [
-            "Nested loops - for each item, enter another for loop and check all items",
-            "Ex: Bubble sort, simple sorting",
-            "Inefficient with large inputs (n > 10,000)"
-        ]),
-        ("O(2^n) - Exponential", [
-            "Try all possible combinations",
-            "Ex: SAT solver, backtracking",
-            "best for small inputs (n < = 30)"
-        ]),
-        ("O(n!) - Factorial", [
-            "Try all possible orderings",
-            "Ex: Traveling salesman",
-            "Basically impossible (n <= 12 max)"
-        ])
-    ]
-    
-    for name, points in classes:
-        print(f"{name}")
-        print("-" * 40)
-        for point in points:
-            print(f"  - {point}")
+    if not datasets:
+        print("WARNING: No datasets found. Using fallback test variables.")
         print()
+        test_sizes = [10, 12, 14, 16, 18, 20]
+        
+        print("TIMING TEST (SYNTHETIC DATA):")
+        print("Empirical Verification of T(n) = O(2^n)")
+        print()
+        print(f"{'n':<10} {'2^n':<20} {'T(n) [ms]':<15} {'T(n+2)/T(n)':<15}")
+        print("-" * 80)
+        
+        prev_time = None
+        for num_vars in test_sizes:
+            total = 1 << num_vars
+            elapsed = run_sat_test(num_vars, num_vars - 2)
+            
+            if prev_time is not None and prev_time > 0:
+                growth = elapsed / prev_time
+            else:
+                growth = 0
+            
+            print(f"{num_vars:<10} {total:<20,} {elapsed:<15.6f} ", end='')
+            if growth > 0:
+                print(f"{growth:.3f}x")
+            else:
+                print("--")
+            
+            prev_time = elapsed
+    else:
+        print("TIMING TEST (REAL DATASETS):")
+        print("Empirical Verification of T(n) = O(2^n)")
+        print()
+        print(f"{'Dataset':<20} {'vars (n)':<12} {'clauses':<12} {'2^n':<20} {'T(n) [ms]':<15} {'Growth Factor':<15}")
+        print("-" * 110)
+        
+        prev_time = None
+        for filename, filepath in sorted(datasets.items()):
+            raw_data = load_dataset(filepath)
+            num_vars, num_clauses = prepare_sat_dataset(raw_data)
+            
+            if num_vars > 0 and num_vars <= 25:  # Cap at 25 to avoid excessive runtime
+                total = 1 << num_vars
+                elapsed = run_sat_test(num_vars, num_clauses)
+                
+                if prev_time is not None and prev_time > 0:
+                    growth = elapsed / prev_time
+                else:
+                    growth = 0
+                
+                print(f"{filename:<20} {num_vars:<12} {num_clauses:<12} {total:<20,} {elapsed:<15.6f} ", end='')
+                if growth > 0:
+                    print(f"{growth:.3f}x")
+                else:
+                    print("--")
+                
+                prev_time = elapsed
+    
+    print()
 
+
+# ============================================================================
+# SECTION 1.5: COMPLEXITY REFERENCE & COMPARISON
+# ============================================================================
 
 def print_comparison_summary():
     """
-    Side-by-side comparison of FFT vs SAT with enhanced details.
+    Side-by-side comparison of FFT vs SAT
     """
     print("=" * 80)
     print("SECTION 3: LIMITATIONS - PRACTICAL COMPARISON")
@@ -552,25 +584,19 @@ def print_comparison_summary():
     
     data = [
         ("Time Complexity", "O(n log n)", "O(2^n*m)"),
-        ("Space Complexity", "O(n)", "O(1)* with integer"),
+        ("Space Complexity", "O(n)", "O(1) with integer"),
         ("Operations at n=10", "~33 ops", "~1,024 ops"),
         ("Operations at n=20", "~86 ops", "~1,048,576 ops"),
         ("Operations at n=30", "~147 ops", "~1,073,741,824 ops"),
         ("Max practical size", "Millions+", "≈ 25-30"),
-        ("Best case", "O(n log n)", "O(m)* early termination"),
-        ("Worst case", "O(n log n)", "O(2^n*m)"),
-        ("Real-world use", "Audio/images/signals", "Small puzzles/circuits"),
-        ("Growth rate", "2.2x per 2x input", "2x per +1 variable"),
         ("Scalability", "EXCELLENT", "POOR"),
-        ("Problem type", "Deterministic", "NP-Complete"),
+        ("Real-world use", "Audio/images", "Small puzzles"),
+        ("Growth rate", "2.2x per 2x input", "2x per +1 var"),
     ]
     
     for aspect, fft, sat in data:
         print(f"{aspect:<25} {fft:<32} {sat:<32}")
     
-    print()
-    print("* Integer-based approach: O(1) space vs O(n) for list-based")
-    print("* Early termination: Pruning strategies can exit before checking all options")
     print()
 
 
@@ -578,43 +604,33 @@ def print_comparison_summary():
 
 def main():
     """
-    MAIN PROGRAM: Orchestrate demonstrations of both algorithms
-    
-    Execution Flow:
-    1. Display complexity reference guide
-    2. Run FFT demonstration with timing tests
-    3. Run SAT solver demonstration with timing tests
-    4. Display comparative analysis
-    5. Summarize key learnings
+    MAIN PROGRAM: Orchestrate demonstrations with real datasets
     """
+    dataset_dir = r"Datasets"
+    
     print("\n")
     print("#" * 80)
     print("#" + " " * 78 + "#")
     print("#" + "  INF1008 ASSIGNMENT - QUESTION 2a".center(78) + "#")
-    print("#" + "  Algorithm Complexity Analysis".center(78) + "#")
+    print("#" + "  Algorithm Complexity Analysis (Dataset-Optimized)".center(78) + "#")
     print("#" + "  Linearithmic O(n log n) vs Exponential O(2^n)".center(78) + "#")
     print("#" + " " * 78 + "#")
     print("#" * 80)
     print()
     
-    print_all_complexity_classes()
-    
-    input("Press Enter to see FFT demo...")
+    input("Press Enter to see FFT demo with datasets...")
     print()
     
-    # FFT demonstration
-    demonstrate_fft()
+    demonstrate_fft_with_datasets(dataset_dir)
     
-    input("Press Enter to see SAT demo...")
+    input("Press Enter to see SAT demo with datasets...")
     print()
     
-    # SAT demonstration
-    demonstrate_sat()
+    demonstrate_sat_with_datasets(dataset_dir)
     
     input("Press Enter to see detailed comparison...")
     print()
     
-    # Comparison
     print_comparison_summary()
     
     print("#" * 80)
@@ -622,15 +638,10 @@ def main():
     print("-" * 80)
     print("1. FFT (O(n log n)) SCALES WELL - can handle millions of data points")
     print("2. SAT (O(2^n)) SCALES POORLY - impractical beyond n≈30")
-    print("3. ALGORITHM CHOICE MATTERS - exponential algorithms are fundamentally limited")
-    print("4. PRACTICAL IMPACT - good algorithm can be 1,000,000x faster")
-    print("5. NP-HARD PROBLEMS - some problems are inherently hard (no fast solutions known)")
-    print("6. INTEGER OPTIMIZATION - bit manipulation saves memory and time")
-    print("7. EARLY TERMINATION - pruning strategies can dramatically improve performance")
+    print("3. REAL DATASETS - now using actual data from Datasets folder")
+    print("4. REPRODUCIBLE TESTING - same dataset = consistent results")
+    print("5. EFFICIENCY MATTERS - good algorithm choice is critical")
     print("#" * 80)
-    print()
-    
-    print("Program completed successfully!")
     print()
 
 
