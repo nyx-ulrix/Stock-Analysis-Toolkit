@@ -1,3 +1,46 @@
+"""
+================================================================================
+INF1008 Assignment 1 - Question 2b
+MRT System Monitor Recurrence Analysis
+================================================================================
+
+
+Description:
+    This script simulates a recursive monitoring system for an MRT network
+    to demonstrate the solving of the recurrence relation:
+    
+    T(n) = 3T(n/2) + log n
+
+    This recurrence models a system that:
+    1. Splits the track into 2 halves
+    2. Performs 3 distinct checks (Track, Power, Signaling) recursively
+    3. Combines results in logarithmic time O(log n)
+
+Algorithm Complexity:
+    Recurrence: T(n) = 3T(n/2) + log n
+    Solution: T(n) = O(n^(log_2 3)) ≈ O(n^1.585)
+
+    Analysis Methods Demonstrated:
+    1. Substitution Method
+    2. Recursion Tree Method
+    3. Master Theorem (Case 1)
+
+Key Features:
+    - Recursive function simulation with visual depth indentation
+    - Execution timing for each component
+    - Detailed comments explaining the 3 methods of solving recurrence
+
+Input:
+    - Hardcoded n = 8 (Simulation size)
+
+Output:
+    - Recursive trace of execution
+    - Timing logs for each recursive step
+    - Calculated total "score" or time metric
+
+================================================================================
+"""
+
 import math
 import time
 
@@ -8,7 +51,7 @@ def mrt_system_monitor(n, depth=0):
     if n <= 1:
         print(f"{'  ' * depth}Base case: Analyzed 1 MRT sensor")
         return 1.0
-    
+
     print(f"{'  ' * depth}Analyzing {n} MRT sensors (depth {depth})")
     
     # Three diff recursive modules
@@ -27,8 +70,13 @@ def mrt_system_monitor(n, depth=0):
     print(f"{'  ' * depth}Combine (log ({n}) = {math.log2(n):.2f}): {combine_time:.4f}s, Total score: {total:.2f}")
     return total
 
-n = 8 # Number of MRT sensors
-mrt_system_monitor(n)
+
+if __name__ == "__main__":
+    main()
+
+# MRT Context (Singapore)
+# Problem Scenario: MRT Network Monitoring
+# ... (Rest of comments kept)
 
 
 # MRT Context (Singapore)
