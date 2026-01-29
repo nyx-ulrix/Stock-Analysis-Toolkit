@@ -78,19 +78,25 @@ def mrt_system_monitor(n, depth=0):
 
 
 def main():
-    print("Running Recurrence Simulation T(n) = 3T(n/2) + log n")
-    print("-" * 50)
+    x = True
+    while x:
+        print("Running Recurrence Simulation T(n) = 3T(n/2) + log n")
+        print("-" * 50)
 
-    # Run simulation with n=8 as per description
-    n = 8
-    print(f"Simulation for n = {n}:")
-    mrt_system_monitor(n)
+        # Run simulation with n=8 as per description
+        n = int(input("Enter a number of datasets(e.g. 8,16,32,64,128): "))
+        print(f"Simulation for n = {n}:")
 
-    print("\nSimulation Complete.")
+        start_total = time.time()
+        mrt_system_monitor(n)
+        end_total = time.time()
+        
+        print(f"\nSimulation Complete. Total time: {end_total - start_total:.2f}s")
 
 
 if __name__ == "__main__":
     main()
+
 
 # MRT Context (Singapore)
 # Problem Scenario: MRT Network Monitoring
