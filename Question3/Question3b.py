@@ -121,8 +121,7 @@ def bucket_sort(input_list, verbose=False):
     for i, item in enumerate(input_list):
         # Map value to bucket index: normalize to [0, num_buckets-1]
         # Uses linear interpolation based on value's position in range
-        bi = min(int((item - min_val) / data_range *
-                 num_buckets), num_buckets - 1)
+        bi = min(int((item - min_val) / data_range * num_buckets), num_buckets - 1)
         buckets[bi].append((item, i))
 
     # Sort individual buckets and merge
