@@ -15,16 +15,18 @@ Algorithm Complexity:
     Time Complexity:
         - Insertion/Creation: O(1) using index_map, prev_map for access to nodes
         - Remove: O(1) using prev_map
+        - Combine Like Terms: O(1) using exp_map
         - Evaluation: O(n) to traverse and compute 
         - Display: O(n) to traverse and format
 
     Space Complexity: O(n) where n is number of terms in polynomial
 
 Key Features:
-    - Dynamic term insertion sorted by exponent (descending)
+    - Dynamic term insertion at any index using insert_at()
     - Automatic combination of like terms (e.g. 2x^2 + 3x^2 -> 5x^2)
-    - Efficient traversal for display and evaluation
-    - Handling of edge cases (coefficient 0, special exponents 0 and 1)
+    - O(1) removal using prev_map
+    - O(1) access by index using index_map
+    - Handling of edge cases (empty 0, coefficient 0, special exponents 0 and 1)
 
 Data Structures Used:
 1. LINKED LIST (Primary ADT)
@@ -37,15 +39,23 @@ Data Structures Used:
         * Efficient insertion/deletion at any position
         * Dynamic size handling (unlike arrays)
         * Natural representation of sparse polynomials
+2. HASH MAPS (Auxiliary Structures)
+    - index_map (dict): Maps index to Node for O(1) access
+    - prev_map (dict): Maps Node to its previous Node for O(1) removal
+    - exp_map (dict): Maps exponent to Node for combining like terms
+================================================================================
 
 Input:
     - Number of terms
     - Pairs of (coefficient, exponent) for each term
     - Exponent to remove
+    - Optional index for insertion
+    -Optional index for removal
     - Value of x for evaluation
 
 Output:
-    - Formatted polynomial string
+    - Polynomial displayed in standard mathematical notation
+    Polynomial with indices
     - Modified polynomial after removal
     - Calculated result for given x
 
