@@ -226,7 +226,7 @@ if __name__ == "__main__":
         exp = int(input(f"Enter exponent of term {i + 1}: "))
         idx_input = input(f"Enter index to insert term {i + 1} (Press Enter for end): ")
         if idx_input == "":
-            index = p.size  # insert at end
+            index = p.size  # insert at tail
         else:
             try:
                 index = int(idx_input)
@@ -250,7 +250,17 @@ if __name__ == "__main__":
         print(f"[{i}] {current.coeff}x^{current.exp}")
         current = current.next
         i += 1
+# Get a term by index
+    try:
+        idx = int(input("\nEnter index of term to get: "))
+        coeff, exp = p.get(idx)
+        print(f"\nTerm at index {idx}: {coeff}x^{exp}")
+    except IndexError:
+        print(f"Invalid index. Valid indices are 0 to {p.size - 1}.")
+    except ValueError:
+        print("Please enter a valid integer index.")
 
+    
     remove_exp = input("\nEnter index to remove (Press Enter to skip): ")
     if remove_exp != "":
         try:
@@ -266,12 +276,4 @@ if __name__ == "__main__":
     x = int(input("\nEnter value of x to evaluate polynomial: "))
     print("\nPolynomial value:", p.evaluate(x))
 
-    # Get a term by index
-    try:
-        idx = int(input("\nEnter index of term to get: "))
-        coeff, exp = p.get(idx)
-        print(f"\nTerm at index {idx}: {coeff}x^{exp}")
-    except IndexError:
-        print(f"Invalid index. Valid indices are 0 to {p.size - 1}.")
-    except ValueError:
-        print("Please enter a valid integer index.")
+    
