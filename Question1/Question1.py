@@ -16,9 +16,9 @@ Description:
 
 Algorithm Complexity:
     Time Complexity:
-        - Insertion/Creation: O(n) per term, where n is existing terms
+        - Insertion/Creation: O(n) per term, where n is existing terms maintaining descending order
         - Remove: O(1) to find and remove term
-        - Evaluation: O(n) to traverse and compute
+        - Evaluation: O(n) to traverse and compute 
         - Display: O(n) to traverse and format
 
     Space Complexity: O(n) where n is number of terms in polynomial
@@ -88,7 +88,7 @@ class PolyList:
         return node.coeff, node.exp
 
 
-    def append(self, coeff, exp):
+    #def append(self, coeff, exp):
     
         if coeff == 0:
             return
@@ -129,18 +129,69 @@ class PolyList:
             if current:
                 self.prev_map[current] = new_node
         
+        self.update_index_map()#
+
+    def insert_at(self, index, coeff, exp):
+        if index < 0 or index > self.size:
+            raise IndexError("Index out of bounds")
+
+        new_node = Node(coeff, exp)
+    # Insert at head
+        if index == 0:
+            new_node.next = self.head
+            if self.head:
+                self.prev_map[self.head] = new_node
+            self.prev_map[new_node] = None
+            self.head = new_node
+
+        # Insert at tail
+        elif index == self.size:
+            last = self.index_map[self.size - 1]
+            last.next = new_node
+            self.prev_map[new_node] = last
+
+        # Insert in middle
+        else:
+            current = self.index_map[index]
+            prev_node = self.prev_map[current]
+
+            prev_node.next = new_node
+            new_node.next = current
+
+            self.prev_map[new_node] = prev_node
+            self.prev_map[current] = new_node
+
         self.update_index_map()
-
-
 
     
 
     # O(1) removal using prev_map
-    def remove_term(self, exp):
-        if exp not in self.terms:
-            return
+    # def remove_term(self, exp):
+    #     if exp not in self.terms:
+    #         return
 
-        node = self.terms[exp]
+    #     node = self.terms[exp]
+    #     prev_node = self.prev_map[node]
+    #     next_node = node.next
+
+    #     if prev_node:
+    #         prev_node.next = next_node
+    #     else:
+    #         self.head = next_node
+
+    #     if next_node:
+    #         self.prev_map[next_node] = prev_node
+
+    #     del self.prev_map[node]
+    #     del self.terms[exp]
+
+    #     self.update_index_map()
+
+    def remove_term(self, exp):
+        if index < 0 or index >= self.size:
+            raise IndexError("Index out of bounds")
+        
+        node = self.index_map[index]
         prev_node = self.prev_map[node]
         next_node = node.next
 
@@ -151,11 +202,9 @@ class PolyList:
 
         if next_node:
             self.prev_map[next_node] = prev_node
-
+        
         del self.prev_map[node]
-        del self.terms[exp]
-
-        self.update_index_map()
+        self.update_index_map
 
 
     def display(self):
@@ -177,7 +226,7 @@ class PolyList:
         # First term keeps its sign if negative
             if not unsign_terms:
                 if coeff < 0:
-                    unsign_terms.append(f"-{term}")
+                    unsign_terms.insert(f"-{term}")
                 else:
                     unsign_terms.append(term)
             else:
@@ -212,7 +261,20 @@ if __name__ == "__main__":
     for i in range(values):
         coeff = int(input(f"Enter coefficient of term {i + 1}: "))
         exp = int(input(f"Enter exponent of term {i + 1}: "))
-        p.append(coeff, exp)
+        idx_input = input(f"Enter index to insert term {i + 1} (Press Enter for end): ")
+        if idx_input == "":
+            index = p.size  # insert at end
+        else:
+            try:
+                index = int(idx_input)
+                if index < 0 or index > p.size:
+                    print(f"Invalid index {index}, inserting at end.")
+                    index = p.size
+            except ValueError:
+                print("Invalid input, inserting at end.")
+                index = p.size
+
+        p.insert_at(index,coeff, exp)
 
     print("\nPolynomial equation:")
     p.display()
