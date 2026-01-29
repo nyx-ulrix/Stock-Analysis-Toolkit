@@ -55,8 +55,6 @@ Output:
 ================================================================================
 """
 from operator import index
-import random  # for benchmarks
-
 
 class Node:
     def __init__(self, coeff, exp):
@@ -91,6 +89,7 @@ class PolyList:
 
 
     def append(self, coeff, exp):
+    
         if coeff == 0:
             return
 
@@ -206,6 +205,10 @@ if __name__ == "__main__":
     p = PolyList()
     values = int(input("Enter number of terms: "))
 
+    if values <= 0:
+        print("0")
+        exit()
+
     for i in range(values):
         coeff = int(input(f"Enter coefficient of term {i + 1}: "))
         exp = int(input(f"Enter exponent of term {i + 1}: "))
@@ -245,9 +248,9 @@ if __name__ == "__main__":
 
     # Get a term by index
     try:
-        idx = int(input("\nEnter index of term to get: \n"))
+        idx = int(input("\nEnter index of term to get: "))
         coeff, exp = p.get(idx)
-        print(f"Term at index {idx}: {coeff}x^{exp}")
+        print(f"\nTerm at index {idx}: {coeff}x^{exp}")
     except IndexError:
         print(f"Invalid index. Valid indices are 0 to {p.size - 1}.")
     except ValueError:
