@@ -8,14 +8,15 @@ Name: Nasyirah
 Student ID: 2503665
 
 Description:
-    This code implements a Polynomial using a Singly Linked List data structure.
-    It supports creating polynomial terms, combining like terms, removing specific
-    terms, displaying the polynomial in mathematical notation, and evaluating
+    This code implements a Polynomial using a singly linked list as the primary data structure, 
+    enhanced with hash maps for efficient access.
+    It supports creating polynomial terms, combining like terms, removing terms by exponent,
+    displaying the polynomial in mathematical notation, and evaluating
     for a given value of x.
 
 Algorithm Complexity:
     Time Complexity:
-        - Insertion/Creation: O(1) per term, where n is existing terms
+        - Insertion/Creation: O(n) per term, where n is existing terms
         - Remove: O(1) to find and remove term
         - Evaluation: O(n) to traverse and compute
         - Display: O(n) to traverse and format
@@ -53,6 +54,7 @@ Output:
 
 ================================================================================
 """
+from operator import index
 import random  # for benchmarks
 
 
@@ -67,7 +69,26 @@ class PolyList:
     def __init__(self):
         self.head = None
         self.terms = {}
+        self.index_map = {}
         self.prev_map = {}
+        self.size = 0
+
+    def update_index_map(self):
+        self.index_map = {}
+        current = self.head
+        idx = 0
+        while current:
+            self.index_map[idx] = current
+            current = current.next
+            idx += 1
+        self.size = idx
+        
+    def get(self, index):
+        if index < 0 or index >= self.size:
+            raise IndexError("Index out of bounds")
+        node = self.index_map[index]
+        return node.coeff, node.exp
+
 
     def append(self, coeff, exp):
         if coeff == 0:
@@ -79,6 +100,7 @@ class PolyList:
             node.coeff += coeff
             if node.coeff == 0:
                 self.remove_term(exp)
+            self.update_index_map()
             return
 
         new_node = Node(coeff, exp)
@@ -107,6 +129,12 @@ class PolyList:
             self.prev_map[new_node] = prev
             if current:
                 self.prev_map[current] = new_node
+        
+        self.update_index_map()
+
+
+
+    
 
     # O(1) removal using prev_map
     def remove_term(self, exp):
@@ -127,6 +155,8 @@ class PolyList:
 
         del self.prev_map[node]
         del self.terms[exp]
+
+        self.update_index_map()
 
 
     def display(self):
@@ -184,11 +214,41 @@ if __name__ == "__main__":
     print("\nPolynomial equation:")
     p.display()
 
-    remove_exp = int(input("\nEnter exponent of term to remove: "))
-    p.remove_term(remove_exp)
+    # Show polynomial with indices
+    print("\nPolynomial with indices:")
+    current = p.head
+    i = 0
+    while current:
+        print(f"[{i}] {current.coeff}x^{current.exp}")
+        current = current.next
+        i += 1
 
-    print("\nPolynomial after removal:")
-    p.display()
+    remove_exp = input("\nEnter exponent of term to remove (Press Enter to skip): ")
+    if remove_exp.isdigit():
+        try:
+            remove_exp = int(remove_exp)
+            if remove_exp in p.terms:
+                p.remove_term(remove_exp)
+                print("\nPolynomial after removal:")
+                p.display()
+            else:
+                print(f"\nNo term with exponent {remove_exp} exists. Polynomial unchanged.")
+                p.display()
+        except ValueError:
+            print("Invalid exponent entered. Skipping removal.")
+    else:
+        print("\nRemoval skipped.")
+        p.display()
 
     x = int(input("\nEnter value of x to evaluate polynomial: "))
     print("\nPolynomial value:", p.evaluate(x))
+
+    # Get a term by index
+    try:
+        idx = int(input("\nEnter index of term to get: \n"))
+        coeff, exp = p.get(idx)
+        print(f"Term at index {idx}: {coeff}x^{exp}")
+    except IndexError:
+        print(f"Invalid index. Valid indices are 0 to {p.size - 1}.")
+    except ValueError:
+        print("Please enter a valid integer index.")
