@@ -10,14 +10,13 @@ Student ID: 2503665
 Description:
     This code implements a Polynomial using a singly linked list as the primary data structure, 
     enhanced with hash maps for efficient access.
-    It supports creating polynomial terms, combining like terms, removing terms by exponent,
-    displaying the polynomial in mathematical notation, and evaluating
-    for a given value of x.
+    It supports creating polynomial terms, combining like terms, retrieving and removing terms by index,
+    displaying the polynomial in mathematical notation, and evaluating for a given value of x.
 
 Algorithm Complexity:
     Time Complexity:
-        - Insertion/Creation: O(n) per term, where n is existing terms maintaining descending order
-        - Remove: O(1) to find and remove term
+        - Insertion/Creation: O(1) using index_map, prev_map for access to nodes
+        - Remove: O(1) using prev_map
         - Evaluation: O(n) to traverse and compute 
         - Display: O(n) to traverse and format
 
@@ -66,9 +65,9 @@ class Node:
 class PolyList:
     def __init__(self):
         self.head = None
-        self.terms = {}
         self.index_map = {}
         self.prev_map = {}
+        self.exp_map = {}
         self.size = 0
 
     def update_index_map(self):
@@ -88,55 +87,27 @@ class PolyList:
         return node.coeff, node.exp
 
 
-    #def append(self, coeff, exp):
-    
+    # O(1) insert at any index with auto-combine
+    def insert_at(self, index, coeff, exp):
         if coeff == 0:
             return
 
-        # Combine like terms in O(1)
-        if exp in self.terms:
-            node = self.terms[exp]
+        # Combine like terms
+        if exp in self.exp_map:
+            node = self.exp_map[exp]
             node.coeff += coeff
             if node.coeff == 0:
-                self.remove_term(exp)
+                self.remove_at_by_node(node)
             self.update_index_map()
             return
 
-        new_node = Node(coeff, exp)
-        self.terms[exp] = new_node
-
-        # Insert in descending order
-        if not self.head or self.head.exp < exp:
-            # Insert at head
-            new_node.next = self.head
-            if self.head:
-                self.prev_map[self.head] = new_node
-            self.prev_map[new_node] = None
-            self.head = new_node
-        else:
-            # Find correct position
-            prev = self.head
-            current = self.head.next
-            while current and current.exp > exp:
-                prev = current
-                current = current.next
-
-            # Insert new_node between prev and current
-            new_node.next = current
-            prev.next = new_node
-
-            self.prev_map[new_node] = prev
-            if current:
-                self.prev_map[current] = new_node
-        
-        self.update_index_map()#
-
-    def insert_at(self, index, coeff, exp):
         if index < 0 or index > self.size:
             raise IndexError("Index out of bounds")
 
         new_node = Node(coeff, exp)
-    # Insert at head
+        self.exp_map[exp] = new_node
+
+        # Insert at head
         if index == 0:
             new_node.next = self.head
             if self.head:
@@ -163,36 +134,15 @@ class PolyList:
 
         self.update_index_map()
 
-    
 
-    # O(1) removal using prev_map
-    # def remove_term(self, exp):
-    #     if exp not in self.terms:
-    #         return
-
-    #     node = self.terms[exp]
-    #     prev_node = self.prev_map[node]
-    #     next_node = node.next
-
-    #     if prev_node:
-    #         prev_node.next = next_node
-    #     else:
-    #         self.head = next_node
-
-    #     if next_node:
-    #         self.prev_map[next_node] = prev_node
-
-    #     del self.prev_map[node]
-    #     del self.terms[exp]
-
-    #     self.update_index_map()
-
-    def remove_term(self, exp):
+    def remove_at(self, index):
         if index < 0 or index >= self.size:
             raise IndexError("Index out of bounds")
-        
         node = self.index_map[index]
-        prev_node = self.prev_map[node]
+        self.remove_at_by_node(node)
+
+    def remove_at_by_node(self, node):
+        prev_node = self.prev_map.get(node)
         next_node = node.next
 
         if prev_node:
@@ -202,9 +152,12 @@ class PolyList:
 
         if next_node:
             self.prev_map[next_node] = prev_node
-        
+
         del self.prev_map[node]
-        self.update_index_map
+        if node.exp in self.exp_map:
+            del self.exp_map[node.exp]
+
+        self.update_index_map()
 
 
     def display(self):
@@ -288,22 +241,17 @@ if __name__ == "__main__":
         current = current.next
         i += 1
 
-    remove_exp = input("\nEnter exponent of term to remove (Press Enter to skip): ")
-    if remove_exp.isdigit():
+    remove_exp = input("\nEnter index to remove (Press Enter to skip): ")
+    if remove_exp != "":
         try:
-            remove_exp = int(remove_exp)
-            if remove_exp in p.terms:
-                p.remove_term(remove_exp)
-                print("\nPolynomial after removal:")
-                p.display()
-            else:
-                print(f"\nNo term with exponent {remove_exp} exists. Polynomial unchanged.")
-                p.display()
-        except ValueError:
-            print("Invalid exponent entered. Skipping removal.")
+            remove_index = int(remove_exp)
+            p.remove_at(remove_index)
+            print("\nPolynomial after removal:")
+            p.display()
+        except (ValueError, IndexError):
+            print("Invalid index entered. Removal skipped.")
     else:
         print("\nRemoval skipped.")
-        p.display()
 
     x = int(input("\nEnter value of x to evaluate polynomial: "))
     print("\nPolynomial value:", p.evaluate(x))
