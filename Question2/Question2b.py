@@ -78,11 +78,26 @@ def mrt_system_monitor(n, depth=0):
 def main():
     x = True
     while x:
+        print("-" * 55)
         print("Running Recurrence Simulation T(n) = 3T(n/2) + log n")
-        print("-" * 50)
+        print("-" * 55)
+        print("Type 'end' to end the programn")
 
         # Run simulation with n=8 as per description
-        n = int(input("Enter a number of datasets(e.g. 8,16,32,64,128): "))
+        n_input = input("Enter a number of datasets(e.g. 8,16,32,64,128): ").strip()
+        if n_input.lower() == "end":
+            x = False
+            continue
+        
+        try:
+            n = int(n_input)
+            if n <= 0:
+                print("Please enter a positive integer (e.g., 8, 16, 32).")
+                continue
+        except ValueError:
+            print("Invalid input. Please enter a valid positive integer or 'end'.")
+            continue
+        
         print(f"Simulation for n = {n}:")
 
         start_total = time.time()
