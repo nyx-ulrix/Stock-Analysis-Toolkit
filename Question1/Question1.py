@@ -2,187 +2,216 @@
 ================================================================================
 INF1008 Assignment 1 - Question 1
 Polynomial Linked List Operations
+Singly Linked List ADT: O(1) get(i), O(n) insert_at(i) and remove_at(i)
 ================================================================================
 
 
 Description:
-    This code implements a Polynomial using a singly linked list as the primary data structure, 
-    enhanced with hash maps for efficient access.
-    It supports creating polynomial terms, combining like terms, retrieving and removing terms by index,
-    displaying the polynomial in mathematical notation, and evaluating for a given value of x.
+    Polynomial stored in a SINGLY linked list (Node: .next only; no .prev).
+    Auxiliary index_map (position -> Node) gives O(1) get(i). Insert/remove
+    do O(1) link updates but O(n) reindexing, so total time is O(n). The
+    benchmark graph correctly shows O(1) for get (flat) and O(n) for insert/remove
+    (increasing with n). See RESEARCH_AND_JUSTIFICATION.md.
 
-Algorithm Complexity:
-    Time Complexity:
-        - Insertion/Creation: O(1) using index_map, prev_map for access to nodes
-        - Remove: O(1) using prev_map
-        - Combine Like Terms: O(1) using exp_map
-        - Evaluation: O(n) to traverse and compute 
-        - Display: O(n) to traverse and format
-
-    Space Complexity: O(n) where n is number of terms in polynomial
-
-Key Features:
-    - Dynamic term insertion at any index using insert_at()
-    - Automatic combination of like terms (e.g. 2x^2 + 3x^2 -> 5x^2)
-    - O(1) removal using prev_map
-    - O(1) access by index using index_map
-    - Handling of edge cases (empty 0, coefficient 0, special exponents 0 and 1)
+Algorithm Complexity (total time per operation):
+    - get(i):           O(1)  -- direct index_map[i] lookup (graph: flat)
+    - insert_at(i):     O(n)  -- link O(1) + index_map shift O(n) (graph: linear)
+    - remove_at(i):     O(n)  -- link O(1) + index_map shift O(n) (graph: linear)
+    - Combine like terms: O(1) via exp_map
+    - Evaluation/Display: O(n) traverse
 
 Data Structures Used:
-1. LINKED LIST (Primary ADT)
-    - Purpose: Store polynomial terms dynamically
-    - Node Structure:
-        * coeff (int): Coefficient of the term
-        class Node:
-            def __init__(self, coeff, exp):
-                self.coeff = coeff
-                self.exp = exp
-                self.idx = None  # logical index (stable handle)
-                self.next = None
-
+1. SINGLY LINKED LIST (Primary ADT) - Node: coeff, exp, next only
+2. AUXILIARY: index_map (position i -> Node) - O(1) get(i), O(1) prev = index_map[i-1]
+3. exp_map (exp -> Node) for O(1) combine-like-terms
 """
+
+import os
+import sys
+import random
+import timeit
+
+# Ensure project root is on sys.path for Datasets import
+_CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+_PROJECT_ROOT = os.path.dirname(_CURRENT_DIR)
+if _PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, _PROJECT_ROOT)
+
+try:
+    from Datasets.DatasetLoader import load_dataset, get_dataset_files
+except ImportError:
+    def get_dataset_files(_dir=None):
+        return {}
+
+    def load_dataset(_path):
+        return []
+
+
+class Node:
+    """Single node in the polynomial linked list (SINGLY linked: .next only, no .prev)."""
+
+    def __init__(self, coeff, exp):
+        self.coeff = coeff
+        self.exp = exp
+        self.next = None
+        # position (0..size-1), kept in sync for remove_at_by_node
+        self.idx = None
+
+
 class PolyList:
-            """Polynomial stored in a singly linked list with hash-based logical indices.
+    """Polynomial in a SINGLY linked list with auxiliary index_map.
 
-            get(i), insert_at(i), remove_at(i) are O(1) worst-case using hash maps.
-            """
-            def __init__(self):
-                self.head = None
-                self.prev_map = {}       # Node -> previous Node (or None for head)
-                self.exp_map = {}        # exp -> Node (for combining like terms)
-                self.index_map = {}      # logical index -> Node
-                self.free_indices = []   # recycled logical indices
-                self.next_index_counter = 0
-                self.size = 0
+    - get(i): O(1) total (graph flat).
+    - insert_at(i) / remove_at(i): O(n) total (graph linear); link is O(1), reindex O(n).
+    """
 
-            def get(self, index):
-                if index not in self.index_map:
-                    raise IndexError(f"Index {index} not found")
-                node = self.index_map[index]
-                return node.coeff, node.exp
+    def __init__(self):
+        self.head = None
+        self.tail = None
+        self.exp_map = {}   # exp -> Node (O(1) combine like terms)
+        # position i -> Node (O(1) get(i) and O(1) prev = index_map[i-1])
+        self.index_map = {}
+        self.size = 0
 
-            def insert_at(self, index, coeff, exp):
-                """
-            Insert term. If index is None, auto-assign a logical index.
-                Returns the logical index assigned to the term.
-                
-                """
-                if coeff == 0:
-                    return None
+    def get(self, index):
+        """O(1): direct access to node at position i via auxiliary index_map."""
+        if index < 0 or index >= self.size:
+            raise IndexError(f"Index {index} not found")
+        node = self.index_map[index]
+        return node.coeff, node.exp
 
-                # combine like terms
-                if exp in self.exp_map:
-                    node = self.exp_map[exp]
-                    node.coeff += coeff
-                    if node.coeff == 0:
-                        # remove term
-                        if node.idx is not None:
-                            self.remove_at(node.idx)
-                    return node.idx
+    def insert_at(self, index, coeff, exp):
+        """
+        Insert term at position index (0..size). If index is None, append (index = size).
+        O(1) link update (prev = index_map[i-1], next = index_map[i]); O(n) index_map shift.
+        """
+        if coeff == 0:
+            return None
 
-                # assign logical index
-                if index is None:
-                    if self.free_indices:
-                        index = self.free_indices.pop()
-                    else:
-                        index = self.next_index_counter
-                        self.next_index_counter += 1
+        # Combine like terms O(1)
+        if exp in self.exp_map:
+            node = self.exp_map[exp]
+            node.coeff += coeff
+            if node.coeff == 0 and node.idx is not None:
+                self.remove_at(node.idx)
+            return node.idx
+
+        if index is None:
+            index = self.size
+        if index < 0 or index > self.size:
+            raise IndexError(f"Index {index} out of range [0, {self.size}]")
+
+        new_node = Node(coeff, exp)
+
+        # O(1) link: prev and next from auxiliary structure (no Node.prev)
+        if index == 0:
+            prev_node = None
+            next_node = self.head
+        elif index == self.size:
+            prev_node = self.tail
+            next_node = None
+        else:
+            next_node = self.index_map[index]
+            prev_node = self.index_map[index - 1]  # O(1) prev via index_map
+
+        new_node.next = next_node
+        if prev_node:
+            prev_node.next = new_node
+        else:
+            self.head = new_node
+        if index == self.size:
+            self.tail = new_node
+
+        # Reindex: positions >= index shift right (O(n))
+        for j in range(self.size - 1, index - 1, -1):
+            old_node = self.index_map[j]
+            self.index_map[j + 1] = old_node
+            old_node.idx = j + 1
+        self.index_map[index] = new_node
+        new_node.idx = index
+
+        self.exp_map[exp] = new_node
+        self.size += 1
+        return index
+
+    def remove_at(self, index):
+        """
+        Remove node at position index. O(1) unlink (prev = index_map[i-1]);
+        O(n) index_map shift.
+        """
+        if index < 0 or index >= self.size:
+            raise IndexError(f"Index {index} not found")
+        node = self.index_map[index]
+        # O(1) prev access via auxiliary structure (singly linked: no Node.prev)
+        prev_node = self.index_map[index - 1] if index > 0 else None
+        next_node = node.next
+
+        if prev_node:
+            prev_node.next = next_node
+        else:
+            self.head = next_node
+        if index == self.size - 1:
+            self.tail = prev_node
+
+        if node.exp in self.exp_map and self.exp_map[node.exp] is node:
+            del self.exp_map[node.exp]
+        del self.index_map[index]
+
+        # Reindex: positions > index shift left (O(n))
+        for j in range(index + 1, self.size):
+            old_node = self.index_map[j]
+            self.index_map[j - 1] = old_node
+            old_node.idx = j - 1
+        del self.index_map[self.size - 1]
+        self.size -= 1
+
+    def remove_at_by_node(self, node):
+        """Remove by node reference using its position (node.idx)."""
+        if node is None or node.idx is None:
+            return
+        if 0 <= node.idx < self.size and self.index_map.get(node.idx) is node:
+            self.remove_at(node.idx)
+
+    def display(self):
+        current = self.head
+        unsign_terms = []
+
+        while current:
+            coeff = current.coeff
+            exp = current.exp
+
+            if exp == 0:
+                term = str(abs(coeff))
+            elif exp == 1:
+                term = f"{abs(coeff)}x"
+            else:
+                term = f"{abs(coeff)}x^{exp}"
+
+            if not unsign_terms:
+                if coeff < 0:
+                    unsign_terms.append(f"-{term}")
                 else:
-                    if index in self.index_map:
-                        raise IndexError(f"Index {index} already in use")
-
-                new_node = Node(coeff, exp)
-                new_node.idx = index
-
-                # insert at head for O(1)
-                new_node.next = self.head
-                if self.head:
-                    self.prev_map[self.head] = new_node
-                self.prev_map[new_node] = None
-                self.head = new_node
-
-                # register
-                self.index_map[index] = new_node
-                self.exp_map[exp] = new_node
-                self.size += 1
-                return index
-
-            def remove_at(self, index):
-                if index not in self.index_map:
-                    raise IndexError(f"Index {index} not found")
-                node = self.index_map[index]
-                prev_node = self.prev_map.get(node)
-                next_node = node.next
-
-                if prev_node:
-                    prev_node.next = next_node
+                    unsign_terms.append(term)
+            else:
+                if coeff < 0:
+                    unsign_terms.append(f"- {term}")
                 else:
-                    self.head = next_node
+                    unsign_terms.append(f"+ {term}")
 
-                if next_node:
-                    self.prev_map[next_node] = prev_node
+            current = current.next
 
-                # cleanup maps
-                if node in self.prev_map:
-                    del self.prev_map[node]
-                if node.exp in self.exp_map and self.exp_map[node.exp] is node:
-                    del self.exp_map[node.exp]
-                del self.index_map[index]
+        print(" ".join(unsign_terms) if unsign_terms else "0")
 
-                # recycle index
-                self.free_indices.append(index)
-                self.size -= 1
+    def evaluate(self, x):
+        result = 0
+        current = self.head
 
-            def remove_at_by_node(self, node):
-                # auxiliary helper: remove by node reference using its logical index
-                if node is None or node.idx is None:
-                    return
-                if node.idx in self.index_map:
-                    self.remove_at(node.idx)
+        while current:
+            result += current.coeff * (x ** current.exp)
+            current = current.next
 
+        return result
 
-
-def display(self):
-    current = self.head
-    unsign_terms = []
-
-    while current:
-        coeff = current.coeff
-        exp = current.exp
-
-    # Format term without sign first
-        if exp == 0:
-            term = str(abs(coeff))
-        elif exp == 1:
-            term = f"{abs(coeff)}x"
-        else:
-            term = f"{abs(coeff)}x^{exp}"
-
-# First term keeps its sign if negative
-    if not unsign_terms:
-        if coeff < 0:
-            unsign_terms.insert(f"-{term}")
-        else:
-            unsign_terms.append(term)
-    else:
-    # Other terms: add + or -
-        if coeff < 0:
-            unsign_terms.append(f"- {term}")
-        else:
-            unsign_terms.append(f"+ {term}")
-            
-    current = current.next
-print(" ".join(unsign_terms) if unsign_terms else "0")
-
-def evaluate(self, x):
-            result = 0
-            current = self.head
-
-            while current:
-                result += current.coeff * (x ** current.exp)
-                current = current.next
-
-            return result
 
 def benchmark_operations(p, trials=1000):
     print("\n--- Time Complexity Benchmark ---")
@@ -194,43 +223,45 @@ def benchmark_operations(p, trials=1000):
     # Prepare random indices for operations
     get_indices = [random.randrange(0, p.size) for _ in range(trials)]
     insert_indices = [random.randrange(0, p.size + 1) for _ in range(trials)]
-    remove_indices = [random.randrange(0, max(1, p.size)) for _ in range(trials)]
+    remove_indices = [random.randrange(0, max(1, p.size))
+                      for _ in range(trials)]
 
-# Benchmark get(i)
-def get_test():
-    for i in get_indices:
-        p.get(i)
+    def get_test():
+        for i in get_indices:
+            p.get(i)
 
     get_time = timeit.timeit(stmt=get_test, number=1)
 
-# Benchmark insert_at(i) - we insert then remove to keep size stable
-def insert_test():
-    for idx in insert_indices:
-        # use a unique exponent to avoid combine
-        exp = 10**6 + random.randrange(1, 100000)
-        p.insert_at(idx, 1, exp)
-    # cleanup: remove the inserted nodes (pop from end where possible)
-    for _ in range(len(insert_indices)):
-        if p.size > 0:
-            p.remove_at(p.size - 1)
+    def insert_test():
+        # Test insert_at(random position 0..size) - verifies position correctness
+        inserted_nodes = []
+        for idx in insert_indices:
+            exp = 10**6 + random.randrange(1, 100000)
+            before = p.size
+            new_idx = p.insert_at(idx, 1, exp)
+            if new_idx is not None and p.size > before:
+                inserted_nodes.append(p.index_map[new_idx])
+        # Remove in reverse order of current index to avoid shifting invalidating indices
+        for node in sorted(inserted_nodes, key=lambda n: n.idx, reverse=True):
+            if 0 <= node.idx < p.size and p.index_map.get(node.idx) is node:
+                p.remove_at(node.idx)
 
     insert_time = timeit.timeit(stmt=insert_test, number=1)
 
-# Benchmark remove_at(i) - we first insert removable nodes at random positions
-def remove_test():
-            inserts = []
-            for idx in remove_indices:
-                exp = 2 * 10**6 + random.randrange(1, 100000)
-                p.insert_at(idx, 1, exp)
-                inserts.append(idx)
-            # now remove those inserted nodes
-            # remove by index in reverse order of indices to keep indices valid
-            for idx in sorted(inserts, reverse=True):
-                if 0 <= idx < p.size:
-                    p.remove_at(idx)
-remove_time = timeit.timeit(stmt=remove_test, number=1)
+    def remove_test():
+        inserted_nodes = []
+        for idx in remove_indices:
+            exp = 2 * 10**6 + random.randrange(1, 100000)
+            before = p.size
+            new_idx = p.insert_at(idx, 1, exp)
+            if new_idx is not None and p.size > before:
+                inserted_nodes.append(p.index_map[new_idx])
+        for node in sorted(inserted_nodes, key=lambda n: n.idx, reverse=True):
+            if 0 <= node.idx < p.size and p.index_map.get(node.idx) is node:
+                p.remove_at(node.idx)
 
-    # return average per operation
+    remove_time = timeit.timeit(stmt=remove_test, number=1)
+
     return {
         'get': get_time / trials,
         'insert': insert_time / trials,
@@ -238,63 +269,68 @@ remove_time = timeit.timeit(stmt=remove_test, number=1)
     }
 
 
-    if __name__ == "__main__":
-        # Automated benchmark runner using DatasetLoader for data access
-        dataset_files = get_dataset_files()
-        # Prefer a large int dataset if available
-        chosen = None
-        for name in ['int1000000.txt', 'int100000.txt', 'int10000.txt', 'float1000000.txt']:
-            if name in dataset_files:
-                chosen = dataset_files[name]
+if __name__ == "__main__":
+    # Use dataset if available, else synthetic data
+    dataset_files = get_dataset_files()
+    chosen = None
+    for name in ['int1000000.txt', 'int100000.txt', 'int10000.txt', '1000000nums.txt', '100000nums.txt', '10000nums.txt']:
+        if name in dataset_files:
+            chosen = dataset_files[name]
+            break
+    if chosen is None and dataset_files:
+        # use first available .txt
+        for name, path in dataset_files.items():
+            if name.endswith('.txt'):
+                chosen = path
                 break
 
-        data = []
-        if chosen:
-            data = load_dataset(chosen)
+    data = []
+    if chosen:
+        data = load_dataset(chosen)
+    if not data:
+        data = [float(i) for i in range(1000000)]
+
+    sizes = [1000, 5000, 10000]
+    get_times = []
+    insert_times = []
+    remove_times = []
+
+    for n in sizes:
+        p = PolyList()
+        for i in range(n):
+            coeff = int(data[i]) if i < len(data) else i + 1
+            p.insert_at(p.size, coeff, i)
+
+        print(f"Testing with n = {n}")
+        res = benchmark_operations(p, trials=200)
+        if res is None:
+            get_times.append(None)
+            insert_times.append(None)
+            remove_times.append(None)
         else:
-            # fallback synthetic data
-            data = [float(i) for i in range(1000000)]
+            get_times.append(res['get'])
+            insert_times.append(res['insert'])
+            remove_times.append(res['remove'])
 
-        sizes = [1000, 5000, 10000]
-        get_times = []
-        insert_times = []
-        remove_times = []
-
-        for n in sizes:
-            p = PolyList()
-            # populate using dataset values as coefficients, unique exponents from 0..n-1
-            for i in range(n):
-                coeff = int(data[i]) if i < len(data) else i + 1
-                p.insert_at(p.size, coeff, i)
-
-            print(f"Testing with n = {n}")
-            res = benchmark_operations(p, trials=200)
-            if res is None:
-                get_times.append(None)
-                insert_times.append(None)
-                remove_times.append(None)
-            else:
-                get_times.append(res['get'])
-                insert_times.append(res['insert'])
-                remove_times.append(res['remove'])
-
-# Plot results
-plt.plot(sizes, get_times, marker='o', label='get(i)')
-plt.plot(sizes, insert_times, marker='o', label='insert_at(i)')
-plt.plot(sizes, remove_times, marker='o', label='remove_at(i)')
-plt.xlabel('Number of terms (n)')
-plt.ylabel('Average time per operation (seconds)')
-plt.title('PolyList Operations Benchmark')
-plt.legend()
-plt.grid(True)
-plt.tight_layout()
-try:
-    plt.savefig('polylist_benchmark.png')
-    print('Saved plot to polylist_benchmark.png')
-except Exception:
-    pass
-plt.show()
-
-
-
-        
+    try:
+        import matplotlib.pyplot as plt
+        # Expected: get(i) ~ flat (O(1)); insert_at/remove_at ~ linear in n (O(n))
+        plt.plot(sizes, get_times, marker='o', label='get(i) [O(1)]')
+        plt.plot(sizes, insert_times, marker='o', label='insert_at(i) [O(n)]')
+        plt.plot(sizes, remove_times, marker='o', label='remove_at(i) [O(n)]')
+        plt.xlabel('Number of terms (n)')
+        plt.ylabel('Average time per operation (seconds)')
+        plt.title('PolyList Benchmark: get O(1), insert/remove O(n)')
+        plt.legend()
+        plt.grid(True)
+        plt.tight_layout()
+        try:
+            plt.savefig('polylist_benchmark.png')
+            print('Saved plot to polylist_benchmark.png')
+        except Exception:
+            pass
+        plt.show()
+    except ImportError:
+        print("matplotlib not installed; skipping plot.")
+        print("Benchmark results:", dict(
+            zip(sizes, zip(get_times, insert_times, remove_times))))
