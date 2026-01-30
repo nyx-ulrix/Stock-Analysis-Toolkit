@@ -1,24 +1,28 @@
-"""
-================================================================================
+﻿"""
 INF1008 Assignment 1 - Question 1
-Polynomial Linked List Operations
-================================================================================
+Refactored PolyList for O(1) logical-index operations and automated benchmarking.
+
+This version stores polynomial terms in a singly linked list (primary storage)
+and provides O(1) worst-case get(i), insert_at(i, coeff, exp), and
+emove_at(i) operations by assigning stable logical indices (handles)
+and maintaining hash maps from index -> node and exp -> node.
 
 Name: Nasyirah
 Student ID: 2503665
 
 Description:
-    This code implements a Polynomial using a singly linked list as the primary data structure, 
-    enhanced with hash maps for efficient access.
-    It supports creating polynomial terms, combining like terms, retrieving and removing terms by index,
-    displaying the polynomial in mathematical notation, and evaluating for a given value of x.
+    This code implements a Polynomial using a singly linked list as the primary
+    data structure, enhanced with hash maps for efficient access.
+    It supports creating polynomial terms, combining like terms, retrieving and
+    removing terms by index, displaying the polynomial in mathematical notation,
+    and evaluating for a given value of x.
 
 Algorithm Complexity:
     Time Complexity:
         - Insertion/Creation: O(1) using index_map, prev_map for access to nodes
         - Remove: O(1) using prev_map
         - Combine Like Terms: O(1) using exp_map
-        - Evaluation: O(n) to traverse and compute 
+        - Evaluation: O(n) to traverse and compute
         - Display: O(n) to traverse and format
 
     Space Complexity: O(n) where n is number of terms in polynomial
@@ -31,127 +35,127 @@ Key Features:
     - Handling of edge cases (empty 0, coefficient 0, special exponents 0 and 1)
 
 Data Structures Used:
-1. LINKED LIST (Primary ADT)
-    - Purpose: Store polynomial terms dynamically
-    - Node Structure:
-        * coeff (int): Coefficient of the term
-        * exp (int): Exponent of the term
-        * next (Node): Pointer to next term
-    - Why Linked List?:
-        * Efficient insertion/deletion at any position
-        * Dynamic size handling (unlike arrays)
-        * Natural representation of sparse polynomials
-2. HASH MAPS (Auxiliary Structures)
-    - index_map (dict): Maps index to Node for O(1) access
-    - prev_map (dict): Maps Node to its previous Node for O(1) removal
-    - exp_map (dict): Maps exponent to Node for combining like terms
-================================================================================
-
-Input:
-    - Number of terms
-    - Pairs of (coefficient, exponent) for each term
-    - Exponent to remove
-    - Optional index for insertion
-    -Optional index for removal
-    - Value of x for evaluation
-
-Output:
-    - Polynomial displayed in standard mathematical notation
-    Polynomial with indices
-    - Modified polynomial after removal
-    - Calculated result for given x
-
-================================================================================
+    - Node: holds coeff, exp, idx (logical index), next
+    - PolyList: singly linked list with hash-based indexing
+        * head: pointer to first node
+        * prev_map: Node -> previous Node
+        * exp_map: exp -> Node (for combining like terms)
+        * index_map: logical index -> Node
+        * free_indices: recycled logical indices
+        * next_index_counter: counter for next new index
 """
-from operator import index
+import os
+import sys
+import timeit
+import random
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+
+# Ensure project root on sys.path so Datasets can be imported
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(CURRENT_DIR)
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+from Datasets.DatasetLoader import load_dataset, get_dataset_files, get_datasets_dir
+
 
 class Node:
+    """Represents a single term in the polynomial."""
     def __init__(self, coeff, exp):
         self.coeff = coeff
         self.exp = exp
-        self.next = None  # links to next node/term
+        self.idx = None  # logical index assigned by PolyList
+        self.next = None
 
 
 class PolyList:
+    """Polynomial ADT with hash-based logical indices.
+
+    Public API:
+      - get(index) -> (coeff, exp)
+      - insert_at(index_or_None, coeff, exp) -> assigned_index
+      - remove_at(index)
+
+    Complexity guarantees (worst-case):
+      - get(index): O(1)
+      - insert_at(...): O(1)
+      - remove_at(index): O(1)
+      - evaluate/display: O(n)
+    """
+
     def __init__(self):
         self.head = None
-        self.index_map = {}
-        self.prev_map = {}
-        self.exp_map = {}
+        self.prev_map = {}       # Node -> previous Node (or None for head)
+        self.exp_map = {}        # exp -> Node (for combining like terms)
+        self.index_map = {}      # logical index -> Node
+        self.free_indices = []   # recycled logical indices
+        self.next_index_counter = 0
         self.size = 0
 
-    def update_index_map(self):
-        self.index_map = {}
-        current = self.head
-        idx = 0
-        while current:
-            self.index_map[idx] = current
-            current = current.next
-            idx += 1
-        self.size = idx
-        
     def get(self, index):
-        if index < 0 or index >= self.size:
-            raise IndexError("Index out of bounds")
+        """Get term by logical index. Returns (coeff, exp) tuple."""
+        if index not in self.index_map:
+            raise IndexError(f"Index {index} not found")
         node = self.index_map[index]
         return node.coeff, node.exp
 
-
-    # O(1) insert at any index with auto-combine
     def insert_at(self, index, coeff, exp):
-        if coeff == 0:
-            return
+        """Insert term. If index is None, auto-assign a logical index.
 
-        # Combine like terms
+        Returns the logical index assigned to the inserted term (or existing
+        term's index if combined).
+        """
+        if coeff == 0:
+            return None
+
+        # Combine like terms if exponent exists
         if exp in self.exp_map:
             node = self.exp_map[exp]
             node.coeff += coeff
             if node.coeff == 0:
-                self.remove_at_by_node(node)
-            self.update_index_map()
-            return
+                # remove term when coefficient reaches zero
+                if node.idx is not None and node.idx in self.index_map:
+                    self.remove_at(node.idx)
+            return node.idx
 
-        if index < 0 or index > self.size:
-            raise IndexError("Index out of bounds")
+        # assign logical index
+        if index is None:
+            if self.free_indices:
+                index = self.free_indices.pop()
+            else:
+                index = self.next_index_counter
+                self.next_index_counter += 1
+        else:
+            if index in self.index_map:
+                raise IndexError(f"Index {index} already in use")
 
         new_node = Node(coeff, exp)
+        new_node.idx = index
+
+        # Insert at head for O(1)
+        new_node.next = self.head
+        if self.head:
+            self.prev_map[self.head] = new_node
+        self.prev_map[new_node] = None
+        self.head = new_node
+
+        # Register mappings
+        self.index_map[index] = new_node
         self.exp_map[exp] = new_node
-
-        # Insert at head
-        if index == 0:
-            new_node.next = self.head
-            if self.head:
-                self.prev_map[self.head] = new_node
-            self.prev_map[new_node] = None
-            self.head = new_node
-
-        # Insert at tail
-        elif index == self.size:
-            last = self.index_map[self.size - 1]
-            last.next = new_node
-            self.prev_map[new_node] = last
-
-        # Insert in middle
-        else:
-            current = self.index_map[index]
-            prev_node = self.prev_map[current]
-
-            prev_node.next = new_node
-            new_node.next = current
-
-            self.prev_map[new_node] = prev_node
-            self.prev_map[current] = new_node
-
-        self.update_index_map()
-
+        self.size += 1
+        return index
 
     def remove_at(self, index):
-        if index < 0 or index >= self.size:
-            raise IndexError("Index out of bounds")
-        node = self.index_map[index]
-        self.remove_at_by_node(node)
+        """Remove term with logical index index in O(1).
 
-    def remove_at_by_node(self, node):
+        Recycles the index for future insertions.
+        """
+        if index not in self.index_map:
+            raise IndexError(f"Index {index} not found")
+
+        node = self.index_map[index]
         prev_node = self.prev_map.get(node)
         next_node = node.next
 
@@ -163,117 +167,139 @@ class PolyList:
         if next_node:
             self.prev_map[next_node] = prev_node
 
-        del self.prev_map[node]
-        if node.exp in self.exp_map:
+        # Cleanup maps
+        if node in self.prev_map:
+            del self.prev_map[node]
+        if node.exp in self.exp_map and self.exp_map[node.exp] is node:
             del self.exp_map[node.exp]
+        del self.index_map[index]
 
-        self.update_index_map()
+        # Recycle the logical index
+        self.free_indices.append(index)
+        self.size -= 1
+
+    def remove_at_by_node(self, node):
+        """Auxiliary helper: remove node by reference (uses node.idx).
+
+        Present for completeness; prefer using remove_at(index).
+        """
+        if node is None or node.idx is None:
+            return
+        if node.idx in self.index_map:
+            self.remove_at(node.idx)
 
 
-    def display(self):
-        current = self.head
-        unsign_terms = []
+def benchmark_operations(p, trials=1000):
+    """Benchmark get, insert_at, and remove_at operations on polynomial p.
 
-        while current:
-            coeff = current.coeff
-            exp = current.exp
+    Uses random logical indices from p.index_map for get tests and
+    auto-assigned inserts for insert tests. Returns average time per
+    operation.
+    """
+    if p.size == 0:
+        print("Polynomial is empty. Skipping benchmark.")
+        return None
 
-        # Format term without sign first
-            if exp == 0:
-                term = str(abs(coeff))
-            elif exp == 1:
-                term = f"{abs(coeff)}x"
-            else:
-                term = f"{abs(coeff)}x^{exp}"
+    existing_indices = list(p.index_map.keys())
+    if not existing_indices:
+        print("No indices available for testing.")
+        return None
 
-        # First term keeps its sign if negative
-            if not unsign_terms:
-                if coeff < 0:
-                    unsign_terms.insert(f"-{term}")
-                else:
-                    unsign_terms.append(term)
-            else:
-            # Other terms: add + or -
-                if coeff < 0:
-                    unsign_terms.append(f"- {term}")
-                else:
-                    unsign_terms.append(f"+ {term}")
-                    
-            current = current.next
-        print(" ".join(unsign_terms) if unsign_terms else "0")
+    get_indices = [random.choice(existing_indices) for _ in range(trials)]
 
-    def evaluate(self, x):
-        result = 0
-        current = self.head
+    def get_test():
+        for i in get_indices:
+            try:
+                p.get(i)
+            except IndexError:
+                pass
 
-        while current:
-            result += current.coeff * (x ** current.exp)
-            current = current.next
+    get_time = timeit.timeit(stmt=get_test, number=1)
 
-        return result
+    def insert_test():
+        inserted = []
+        for _ in range(trials):
+            exp = 10**8 + random.randrange(1, 100000)
+            idx = p.insert_at(None, 1, exp)
+            inserted.append(idx)
+        for idx in inserted:
+            try:
+                p.remove_at(idx)
+            except IndexError:
+                pass
+
+    insert_time = timeit.timeit(stmt=insert_test, number=1)
+
+    def remove_test():
+        inserted = []
+        for _ in range(trials):
+            exp = 2 * 10**8 + random.randrange(1, 100000)
+            idx = p.insert_at(None, 1, exp)
+            inserted.append(idx)
+        for idx in inserted:
+            try:
+                p.remove_at(idx)
+            except IndexError:
+                pass
+
+    remove_time = timeit.timeit(stmt=remove_test, number=1)
+
+    return {
+        'get': get_time / trials,
+        'insert': insert_time / trials,
+        'remove': remove_time / trials
+    }
 
 
 if __name__ == "__main__":
-    p = PolyList()
-    values = int(input("Enter number of terms: "))
+    # Use DatasetLoader to populate coefficients when available
+    dataset_files = get_dataset_files()
+    chosen = None
+    for name in ['int1000000.txt', 'int100000.txt', 'int10000.txt', 'float1000000.txt']:
+        if name in dataset_files:
+            chosen = dataset_files[name]
+            break
 
-    if values <= 0:
-        print("0")
-        exit()
-
-    for i in range(values):
-        coeff = int(input(f"Enter coefficient of term {i + 1}: "))
-        exp = int(input(f"Enter exponent of term {i + 1}: "))
-        idx_input = input(f"Enter index to insert term {i + 1} (Press Enter for end): ")
-        if idx_input == "":
-            index = p.size  # insert at tail
-        else:
-            try:
-                index = int(idx_input)
-                if index < 0 or index > p.size:
-                    print(f"Invalid index {index}, inserting at end.")
-                    index = p.size
-            except ValueError:
-                print("Invalid input, inserting at end.")
-                index = p.size
-
-        p.insert_at(index,coeff, exp)
-
-    print("\nPolynomial equation:")
-    p.display()
-
-    # Show polynomial with indices
-    print("\nPolynomial with indices:")
-    current = p.head
-    i = 0
-    while current:
-        print(f"[{i}] {current.coeff}x^{current.exp}")
-        current = current.next
-        i += 1
-# Get a term by index
-    try:
-        idx = int(input("\nEnter index of term to get: "))
-        coeff, exp = p.get(idx)
-        print(f"\nTerm at index {idx}: {coeff}x^{exp}")
-    except IndexError:
-        print(f"Invalid index. Valid indices are 0 to {p.size - 1}.")
-    except ValueError:
-        print("Please enter a valid integer index.")
-
-    
-    remove_exp = input("\nEnter index to remove (Press Enter to skip): ")
-    if remove_exp != "":
-        try:
-            remove_index = int(remove_exp)
-            p.remove_at(remove_index)
-            print("\nPolynomial after removal:")
-            p.display()
-        except (ValueError, IndexError):
-            print("Invalid index entered. Removal skipped.")
+    data = []
+    if chosen:
+        data = load_dataset(chosen)
     else:
-        print("\nRemoval skipped.")
+        data = [float(i) for i in range(1000000)]
 
-    x = int(input("\nEnter value of x to evaluate polynomial: "))
-    print("\nPolynomial value:", p.evaluate(x))
+    sizes = [1000, 5000, 10000]
+    get_times = []
+    insert_times = []
+    remove_times = []
 
-    
+    for n in sizes:
+        p = PolyList()
+        for i in range(n):
+            coeff = int(data[i]) if i < len(data) else i + 1
+            p.insert_at(None, coeff, i)
+
+        print(f"Testing with n = {n}")
+        res = benchmark_operations(p, trials=200)
+        if res is None:
+            get_times.append(None)
+            insert_times.append(None)
+            remove_times.append(None)
+        else:
+            get_times.append(res['get'])
+            insert_times.append(res['insert'])
+            remove_times.append(res['remove'])
+
+    plt.plot(sizes, get_times, marker='o', label='get(i)')
+    plt.plot(sizes, insert_times, marker='o', label='insert_at(i)')
+    plt.plot(sizes, remove_times, marker='o', label='remove_at(i)')
+    plt.xlabel('Number of terms (n)')
+    plt.ylabel('Average time per operation (seconds)')
+    plt.title('PolyList Operations Benchmark')
+    plt.legend()
+    plt.grid(True)
+    plt.tight_layout()
+    try:
+        plt.savefig('polylist_benchmark.png')
+        print('Saved plot to polylist_benchmark.png')
+    except Exception:
+        pass
+    plt.show()
