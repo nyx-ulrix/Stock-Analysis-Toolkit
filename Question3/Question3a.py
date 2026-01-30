@@ -249,12 +249,16 @@ def run_and_report(name, arr, show_details=True):
         if quick_time > 0:
             speedup = merge_time / quick_time
             if speedup > 1:
-                    print(f"\n  Quick Sort is {speedup:.2f}x FASTER than Merge Sort")
-                else:
-                    print(f"\n  Quick Sort is {1/speedup:.2f}x SLOWER than Merge Sort")
+                print(f"\n  Quick Sort is {speedup:.2f}x FASTER than Merge Sort")
+            else:
+                print(f"\n  Quick Sort is {1/speedup:.2f}x SLOWER than Merge Sort")
+                print(f"  (This indicates worst-case O(n²) behavior)")
+            
+    except RecursionError:
+        print("  Status: FAILED - RecursionError")
         print("  Time: N/A (exceeded recursion limit)")
         print("  Stable: N/A (sorting failed)")
-        print("\n  ⚠ Quick Sort hit worst-case O(n²) with O(n) stack depth.")
+        print("\n  Quick Sort hit worst-case O(n²) with O(n) stack depth.")
         print("  This demonstrates why Quick Sort is unreliable on certain data patterns.")
     
     print()
