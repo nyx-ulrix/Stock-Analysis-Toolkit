@@ -54,6 +54,7 @@ Output:
 ================================================================================
 """
 
+import random
 import os
 import time
 import sys
@@ -69,8 +70,6 @@ CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(CURRENT_DIR)
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
-
-from Datasets.DatasetLoader import load_dataset, get_dataset_files, get_datasets_dir
 
 
 @dataclass
@@ -172,7 +171,7 @@ def run_and_report(name, arr, show_details=True):
     The dataset size n is automatically determined from len(arr).
     """
     n = len(arr)  # n is determined from the dataset size
-    
+
     print("=" * 70)
     print(f"Dataset: {name}")
     print(f"Size: n = {n:,}")
@@ -185,14 +184,15 @@ def run_and_report(name, arr, show_details=True):
     merge_sort(merge_arr, 0, n - 1)
     merge_time = time.time() - start
     merge_stable = is_stable(merge_arr)
-    
+
     if show_details and n <= 1000:
         print(f"  First 10 elements:")
         for i in range(min(10, n)):
-            print(f"    {i:2d} : (key={merge_arr[i].key:3d}, id={merge_arr[i].id})")
+            print(
+                f"    {i:2d} : (key={merge_arr[i].key:3d}, id={merge_arr[i].id})")
         if n > 10:
             print("    ...")
-    
+
     print(f"  Time: {merge_time:.4f} s")
     print(f"  Stable: {merge_stable}")
 
@@ -204,34 +204,118 @@ def run_and_report(name, arr, show_details=True):
         quicksort(quick_arr, 0, n - 1)
         quick_time = time.time() - start
         quick_stable = is_stable(quick_arr)
-        
+
         if show_details and n <= 1000:
             print(f"  First 10 elements:")
             for i in range(min(10, n)):
-                print(f"    {i:2d} : (key={quick_arr[i].key:3d}, id={quick_arr[i].id})")
+                print(
+                    f"    {i:2d} : (key={quick_arr[i].key:3d}, id={quick_arr[i].id})")
             if n > 10:
                 print("    ...")
-        
+
         print(f"  Time: {quick_time:.4f} s")
         print(f"  Stable: {quick_stable}")
-        
+
         # Performance comparison
         if quick_time > 0:
             speedup = merge_time / quick_time
             if speedup > 1:
-                print(f"\n  Quick Sort is {speedup:.2f}x FASTER than Merge Sort")
+                print(
+                    f"\n  Quick Sort is {speedup:.2f}x FASTER than Merge Sort")
             else:
-                print(f"\n  Quick Sort is {1/speedup:.2f}x SLOWER than Merge Sort")
+                print(
+                    f"\n  Quick Sort is {1/speedup:.2f}x SLOWER than Merge Sort")
                 print(f"  (This indicates worst-case O(n²) behavior)")
-            
+
     except RecursionError:
         print("  Status: FAILED - RecursionError")
         print("  Time: N/A (exceeded recursion limit)")
         print("  Stable: N/A (sorting failed)")
         print("\n  Quick Sort hit worst-case O(n²) with O(n) stack depth.")
         print("  This demonstrates why Quick Sort is unreliable on certain data patterns.")
-    
+
     print()
+
+
+def test_with_datasets():
+    """
+    Load and test with real datasets from DatasetLoader.
+    The value of n is determined dynamically from each dataset file.
+    """
+    print("\n" + "=" * 70)
+    print("REAL DATASET TESTS")
+    print("=" * 70)
+    print("\nLoading datasets from DatasetLoader...")
+    print("n is determined automatically from each dataset file size.\n")
+    
+    datasets = get_dataset_files()
+    
+    if not datasets:
+        print("No datasets found. Please ensure dataset files (.txt) are available.")
+        print("Expected files: int1000.txt, int10000.txt, float1000.txt, etc.")
+        return
+    
+    # Sort datasets by name for organized output
+    sorted_datasets = sorted(datasets.items(), key=lambda x: x[0])
+    
+    print(f"Found {len(datasets)} dataset(s):\n")
+    for filename, _ in sorted_datasets:
+        print(f"  • {filename}")
+    print()
+    
+    # Test each dataset
+    for filename, filepath in sorted_datasets:
+        # Load dataset
+        data = load_dataset(filepath)
+        
+        if not data:
+            print(f"⚠ Skipped {filename} (empty or unreadable)\n")
+            continue
+        
+        n = len(data)  # n is determined from the loaded data
+        print(f"\n{'='*70}")
+        print(f"Processing: {filename}")
+        print(f"Loaded: {n:,} values (n = {n:,})")
+        print(f"{'='*70}")
+        
+        # Convert to Records - convert float to int for key
+        records = [Record(key=int(value), id=i) for i, value in enumerate(data)]
+        
+        # Run sorting comparison
+        # Show details only for smaller datasets
+        show_details = (n <= 10000)
+        run_and_report(filename, records, show_details=show_details)
+
+
+
+
+def print_summary():
+    """Print summary of findings."""
+    print("\n" + "=" * 70)
+    print("SUMMARY OF FINDINGS")
+    print("=" * 70)
+    print("""
+Key Observations:
+
+1. STABILITY:
+   • Merge Sort maintains the relative order of equal keys (STABLE)
+   • Quick Sort does NOT maintain this order (UNSTABLE)
+
+2. PERFORMANCE:
+   • On random data: Quick Sort is often faster than Merge Sort
+   • On sorted data: Quick Sort hits worst-case O(n²) performance
+   • On identical keys: Quick Sort again shows O(n²) behavior
+
+3. RELIABILITY:
+   • Merge Sort: Consistent O(n log n) performance in all cases
+   • Quick Sort: Variable performance, can fail on worst-case patterns
+
+4. PRACTICAL IMPLICATIONS:
+   • Use Merge Sort when stability is required
+   • Use Merge Sort when data patterns are unknown/untrusted
+   • Quick Sort is faster on average but unreliable on worst cases
+""")
+    print("=" * 70)
 
 
 def main():
@@ -306,7 +390,8 @@ def main():
             f"\nOriginal (first {preview_count}): {processed_data[:preview_count]}")
 
         # Convert to Records with integer keys
-        records = [Record(key=int(value), id=i) for i, value in enumerate(processed_data)]
+        records = [Record(key=int(value), id=i)
+                   for i, value in enumerate(processed_data)]
 
         # Sort with timing - Merge Sort
         print("\n" + "=" * 70)
@@ -322,7 +407,8 @@ def main():
         print(f"  Stable: {merge_stable}")
         print(f"  First 10 results (key, id):")
         for i in range(min(10, len(merge_records))):
-            print(f"    [{i}] (key={merge_records[i].key}, id={merge_records[i].id})")
+            print(
+                f"    [{i}] (key={merge_records[i].key}, id={merge_records[i].id})")
 
         # Sort with timing - Quick Sort
         print("\n" + "=" * 70)
@@ -339,15 +425,18 @@ def main():
             print(f"  Stable: {quick_stable}")
             print(f"  First 10 results (key, id):")
             for i in range(min(10, len(quick_records))):
-                print(f"    [{i}] (key={quick_records[i].key}, id={quick_records[i].id})")
+                print(
+                    f"    [{i}] (key={quick_records[i].key}, id={quick_records[i].id})")
 
             # Performance comparison
             if quick_time > 0:
                 speedup = merge_time / quick_time
                 if speedup > 1:
-                    print(f"\n  Quick Sort is {speedup:.2f}x FASTER than Merge Sort")
+                    print(
+                        f"\n  Quick Sort is {speedup:.2f}x FASTER than Merge Sort")
                 else:
-                    print(f"\n  Quick Sort is {1/speedup:.2f}x SLOWER than Merge Sort")
+                    print(
+                        f"\n  Quick Sort is {1/speedup:.2f}x SLOWER than Merge Sort")
         except RecursionError:
             print("  Status: FAILED - RecursionError (exceeded recursion limit)")
 
@@ -375,5 +464,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-
