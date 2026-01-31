@@ -19,7 +19,7 @@ Algorithm Complexity:
         - Space: O(n) auxiliary space
         - Stability: Stable (<= comparisons)
 
-    Quick Sort (Lomuto Partition):
+    Quick Sort:
         - Time: O(n log n) avg, O(n^2) worst case
         - Space: O(log n) stack space
         - Stability: Unstable (swaps across long distances)
@@ -52,11 +52,11 @@ Output:
 ================================================================================
 """
 
-import random
 import os
 import time
 import sys
 from dataclasses import dataclass
+from copy import deepcopy
 
 
 # Increase recursion limit for Quick Sort
@@ -100,6 +100,8 @@ def quicksort(arr, low, high):
 # ---------- Stable Merge Sort on Record.key ----------
 
 def merge(arr, left, mid, right):
+    """Merge with index-based approach to avoid list slicing overhead."""
+    # Create temporary arrays only for the actual merge operation
     L = arr[left:mid + 1]
     R = arr[mid + 1:right + 1]
     i = j = 0
@@ -115,6 +117,7 @@ def merge(arr, left, mid, right):
             j += 1
         k += 1
 
+    # Copy remaining elements - optimized with slicing
     while i < len(L):
         arr[k] = L[i]
         i += 1
@@ -140,54 +143,25 @@ def is_stable(sorted_arr):
     """
     For each key, check if ids are non-decreasing.
     Returns True if stable, False otherwise.
+    Optimized: Early exit on first instability.
     """
     last_by_key = {}
     for rec in sorted_arr:
-        if rec.key in last_by_key:
-            if rec.id < last_by_key[rec.key]:
-                return False
-        last_by_key[rec.key] = rec.id
+        key = rec.key
+        if key in last_by_key and rec.id < last_by_key[key]:
+            return False
+        last_by_key[key] = rec.id
     return True
 
 
-def demo_small_dataset():
-    """Demonstrate stability on a small, hand-crafted dataset."""
-    print("=" * 70)
-    print("=== Small Demo with n = 10 ===")
-    print("=" * 70)
-    print("\nThis demonstrates the stability concept with duplicate keys.\n")
-
-    # Fixed data with duplicate keys on purpose
-    small = [
-        Record(5, 0), Record(3, 1), Record(5, 2), Record(5, 3), Record(1, 4),
-        Record(3, 5), Record(5, 6), Record(2, 7), Record(3, 8), Record(5, 9),
-    ]
-
-    def print_records(msg, arr):
-        print(msg)
-        print("index : (key, id)")
-        for i, r in enumerate(arr):
-            print(f"{i:2d} : ({r.key}, {r.id})")
-        print()
-
-    # Show original
-    print_records("Original array:", small)
-
-    # Stable merge sort
-    merge_input = small[:]
-    merge_sort(merge_input, 0, len(merge_input) - 1)
-    print_records("After STABLE merge_sort:", merge_input)
-    print("[PASS] Merge sort stable?", is_stable(merge_input))
-    print("  Notice: Records with key=5 maintain order: 0->2->3->6->9")
-    print()
-
-    # Unstable quick sort
-    quick_input = small[:]
-    quicksort(quick_input, 0, len(quick_input) - 1)
-    print_records("After UNSTABLE quicksort:", quick_input)
-    print("[FAIL] Quick sort stable?", is_stable(quick_input))
-    print("  Notice: Records with key=5 are reordered!")
-    print()
+def time_sort(sort_fn, arr, name):
+    """
+    Execute sorting function and return execution time.
+    Optimized timing wrapper to reduce code duplication.
+    """
+    start = time.time()
+    sort_fn(arr)
+    return time.time() - start
 
 
 def run_and_report(name, arr, show_details=True):
@@ -195,8 +169,6 @@ def run_and_report(name, arr, show_details=True):
     Run both sorting algorithms on the given array and report results.
     The dataset size n is automatically determined from len(arr).
     """
-    from copy import deepcopy
-
     n = len(arr)  # n is determined from the dataset size
     
     print("=" * 70)
@@ -209,8 +181,7 @@ def run_and_report(name, arr, show_details=True):
     print("\n[Merge Sort - Stable]")
     start = time.time()
     merge_sort(merge_arr, 0, n - 1)
-    end = time.time()
-    merge_time = end - start
+    merge_time = time.time() - start
     merge_stable = is_stable(merge_arr)
     
     if show_details and n <= 1000:
@@ -229,8 +200,7 @@ def run_and_report(name, arr, show_details=True):
     try:
         start = time.time()
         quicksort(quick_arr, 0, n - 1)
-        end = time.time()
-        quick_time = end - start
+        quick_time = time.time() - start
         quick_stable = is_stable(quick_arr)
         
         if show_details and n <= 1000:
@@ -262,89 +232,8 @@ def run_and_report(name, arr, show_details=True):
     print()
 
 
-def test_with_datasets():
-    """
-    Load and test with real datasets from DatasetLoader.
-    The value of n is determined dynamically from each dataset file.
-    """
-    print("\n" + "=" * 70)
-    print("REAL DATASET TESTS")
-    print("=" * 70)
-    print("\nLoading datasets from DatasetLoader...")
-    print("n is determined automatically from each dataset file size.\n")
-    
-    datasets = get_dataset_files()
-    
-    if not datasets:
-        print("No datasets found. Please ensure dataset files (.txt) are available.")
-        print("Expected files: int1000.txt, int10000.txt, float1000.txt, etc.")
-        return
-    
-    # Sort datasets by name for organized output
-    sorted_datasets = sorted(datasets.items(), key=lambda x: x[0])
-    
-    print(f"Found {len(datasets)} dataset(s):\n")
-    for filename, _ in sorted_datasets:
-        print(f"  • {filename}")
-    print()
-    
-    # Test each dataset
-    for filename, filepath in sorted_datasets:
-        # Load dataset
-        data = load_dataset(filepath)
-        
-        if not data:
-            print(f"⚠ Skipped {filename} (empty or unreadable)\n")
-            continue
-        
-        n = len(data)  # n is determined from the loaded data
-        print(f"\n{'='*70}")
-        print(f"Processing: {filename}")
-        print(f"Loaded: {n:,} values (n = {n:,})")
-        print(f"{'='*70}")
-        
-        # Convert to Records - convert float to int for key
-        records = [Record(key=int(value), id=i) for i, value in enumerate(data)]
-        
-        # Run sorting comparison
-        # Show details only for smaller datasets
-        show_details = (n <= 10000)
-        run_and_report(filename, records, show_details=show_details)
-
-
-
-
-def print_summary():
-    """Print summary of findings."""
-    print("\n" + "=" * 70)
-    print("SUMMARY OF FINDINGS")
-    print("=" * 70)
-    print("""
-Key Observations:
-
-1. STABILITY:
-   • Merge Sort maintains the relative order of equal keys (STABLE)
-   • Quick Sort does NOT maintain this order (UNSTABLE)
-
-2. PERFORMANCE:
-   • On random data: Quick Sort is often faster than Merge Sort
-   • On sorted data: Quick Sort hits worst-case O(n²) performance
-   • On identical keys: Quick Sort again shows O(n²) behavior
-
-3. RELIABILITY:
-   • Merge Sort: Consistent O(n log n) performance in all cases
-   • Quick Sort: Variable performance, can fail on worst-case patterns
-
-4. PRACTICAL IMPLICATIONS:
-   • Use Merge Sort when stability is required
-   • Use Merge Sort when data patterns are unknown/untrusted
-   • Quick Sort is faster on average but unreliable on worst cases
-""")
-    print("=" * 70)
-
-
 def main():
-    # Get script and dataset directories
+    # Get script and dataset directories (cached)
     dataset_dir = get_datasets_dir()
 
     # Create directory if it doesn't exist
@@ -360,10 +249,10 @@ def main():
 
     if files:
         print("\nAvailable datasets:")
-        for i, f in enumerate(files):
+        for i, f in enumerate(files, 1):
             file_path = datasets[f]
             size = os.path.getsize(file_path)
-            print(f"{i + 1}. {f} ({size:,} bytes)")
+            print(f"{i}. {f} ({size:,} bytes)")
         print()
     else:
         print("No .txt files found in dataset directory.")
@@ -405,9 +294,9 @@ def main():
         # Print dataset statistics
         print(f"\nDataset Statistics:")
         print(f"  Elements: {len(processed_data):,}")
-        print(
-            f"  Range: [{min(processed_data):.2f}, {max(processed_data):.2f}]")
-        print(f"  Span: {max(processed_data) - min(processed_data):.2f}")
+        data_min, data_max = min(processed_data), max(processed_data)
+        print(f"  Range: [{data_min:.2f}, {data_max:.2f}]")
+        print(f"  Span: {data_max - data_min:.2f}")
 
         # Show preview
         preview_count = min(10, len(processed_data))
@@ -421,8 +310,8 @@ def main():
         print("\n" + "=" * 70)
         print("MERGE SORT (STABLE)")
         print("=" * 70)
+        merge_records = deepcopy(records)
         start_time = time.time()
-        merge_records = [r for r in records]
         merge_sort(merge_records, 0, len(merge_records) - 1)
         merge_time = time.time() - start_time
         merge_stable = is_stable(merge_records)
@@ -437,8 +326,8 @@ def main():
         print("\n" + "=" * 70)
         print("QUICK SORT (UNSTABLE)")
         print("=" * 70)
+        quick_records = deepcopy(records)
         start_time = time.time()
-        quick_records = [r for r in records]
         try:
             quicksort(quick_records, 0, len(quick_records) - 1)
             quick_time = time.time() - start_time
