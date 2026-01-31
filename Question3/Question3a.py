@@ -59,22 +59,21 @@ import sys
 from dataclasses import dataclass
 from copy import deepcopy
 
-
-# Increase recursion limit for Quick Sort
-sys.setrecursionlimit(100000)
-
-# Setup path for DatasetLoader
+# Adjust path to import DatasetLoader
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(CURRENT_DIR)
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
+from Datasets.DatasetLoader import load_dataset, get_dataset_files, get_datasets_dir
+
+# Increase recursion limit for Quick Sort
+sys.setrecursionlimit(100000)
 
 
 @dataclass
 class Record:
     key: int  # sort key
     id: int   # original position (to detect stability)
-
 
 # ---------- Unstable Quick Sort on Record.key ----------
 
@@ -88,13 +87,11 @@ def quicksort_partition(arr, low, high):
     arr[i + 1], arr[high] = arr[high], arr[i + 1]
     return i + 1
 
-
 def quicksort(arr, low, high):
     if low < high:
         p = quicksort_partition(arr, low, high)
         quicksort(arr, low, p - 1)
         quicksort(arr, p + 1, high)
-
 
 # ---------- Stable Merge Sort on Record.key ----------
 
@@ -127,14 +124,12 @@ def merge(arr, left, mid, right):
         j += 1
         k += 1
 
-
 def merge_sort(arr, left, right):
     if left < right:
         mid = left + (right - left) // 2
         merge_sort(arr, left, mid)
         merge_sort(arr, mid + 1, right)
         merge(arr, left, mid, right)
-
 
 # ---------- Helper: check stability ----------
 
@@ -152,7 +147,6 @@ def is_stable(sorted_arr):
         last_by_key[key] = rec.id
     return True
 
-
 def time_sort(sort_fn, arr, name):
     """
     Execute sorting function and return execution time.
@@ -161,7 +155,6 @@ def time_sort(sort_fn, arr, name):
     start = time.time()
     sort_fn(arr)
     return time.time() - start
-
 
 def run_and_report(name, arr, show_details=True):
     """
@@ -284,9 +277,6 @@ def test_with_datasets():
         show_details = (n <= 10000)
         run_and_report(filename, records, show_details=show_details)
 
-
-
-
 def print_summary():
     """Print summary of findings."""
     print("\n" + "=" * 70)
@@ -314,7 +304,6 @@ Key Observations:
    • Quick Sort is faster on average but unreliable on worst cases
 """)
     print("=" * 70)
-
 
 def main():
     # Get script and dataset directories (cached)
