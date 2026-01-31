@@ -18,7 +18,6 @@ Algorithm Complexity (total time per operation):
     - insert_at(i):     O(n)  -- link O(1) + index_map shift O(n) (graph: linear)
     - remove_at(i):     O(n)  -- link O(1) + index_map shift O(n) (graph: linear)
     - Combine like terms: O(1) via exp_map
-    - Evaluation/Display: O(n) traverse
 
 Data Structures Used:
 1. SINGLY LINKED LIST (Primary ADT) - Node: coeff, exp, next only
@@ -58,7 +57,7 @@ class Node:
         self.idx = None
 
 
-class PolyList:
+class HashList:
     """Polynomial in a SINGLY linked list with auxiliary index_map.
 
     - get(i): O(1) total (graph flat).
@@ -85,8 +84,6 @@ class PolyList:
         Insert term at position index (0..size). If index is None, append (index = size).
         O(1) link update (prev = index_map[i-1], next = index_map[i]); O(n) index_map shift.
         """
-        if coeff == 0:
-            return None
 
         # Combine like terms O(1)
         if exp in self.exp_map:
@@ -172,52 +169,13 @@ class PolyList:
         if 0 <= node.idx < self.size and self.index_map.get(node.idx) is node:
             self.remove_at(node.idx)
 
-    def display(self):
-        current = self.head
-        unsign_terms = []
-
-        while current:
-            coeff = current.coeff
-            exp = current.exp
-
-            if exp == 0:
-                term = str(abs(coeff))
-            elif exp == 1:
-                term = f"{abs(coeff)}x"
-            else:
-                term = f"{abs(coeff)}x^{exp}"
-
-            if not unsign_terms:
-                if coeff < 0:
-                    unsign_terms.append(f"-{term}")
-                else:
-                    unsign_terms.append(term)
-            else:
-                if coeff < 0:
-                    unsign_terms.append(f"- {term}")
-                else:
-                    unsign_terms.append(f"+ {term}")
-
-            current = current.next
-
-        print(" ".join(unsign_terms) if unsign_terms else "0")
-
-    def evaluate(self, x):
-        result = 0
-        current = self.head
-
-        while current:
-            result += current.coeff * (x ** current.exp)
-            current = current.next
-
-        return result
 
 
 def benchmark_operations(p, trials=1000):
     print("\n--- Time Complexity Benchmark ---")
 
     if p.size == 0:
-        print("Polynomial is empty. Skipping benchmark.")
+        print("Dataset is empty. Skipping benchmark.")
         return None
 
     # Prepare random indices for operations
@@ -233,7 +191,7 @@ def benchmark_operations(p, trials=1000):
     get_time = timeit.timeit(stmt=get_test, number=1)
 
     def insert_test():
-        # Test insert_at(random position 0..size) - verifies position correctness
+        #verifies position correctness
         inserted_nodes = []
         for idx in insert_indices:
             exp = 10**6 + random.randrange(1, 100000)
@@ -273,7 +231,7 @@ if __name__ == "__main__":
     # Use dataset if available, else synthetic data
     dataset_files = get_dataset_files()
     chosen = None
-    for name in ['int1000000.txt', 'int100000.txt', 'int10000.txt', '1000000nums.txt', '100000nums.txt', '10000nums.txt']:
+    for name in ['float1000000.txt']:
         if name in dataset_files:
             chosen = dataset_files[name]
             break
@@ -296,7 +254,7 @@ if __name__ == "__main__":
     remove_times = []
 
     for n in sizes:
-        p = PolyList()
+        p = HashList()
         for i in range(n):
             coeff = int(data[i]) if i < len(data) else i + 1
             p.insert_at(p.size, coeff, i)
@@ -315,18 +273,18 @@ if __name__ == "__main__":
     try:
         import matplotlib.pyplot as plt
         # Expected: get(i) ~ flat (O(1)); insert_at/remove_at ~ linear in n (O(n))
-        plt.plot(sizes, get_times, marker='o', label='get(i) [O(1)]')
-        plt.plot(sizes, insert_times, marker='o', label='insert_at(i) [O(n)]')
-        plt.plot(sizes, remove_times, marker='o', label='remove_at(i) [O(n)]')
+        plt.plot(sizes, get_times, marker='o', label='get(i)')
+        plt.plot(sizes, insert_times, marker='o', label='insert_at(i)')
+        plt.plot(sizes, remove_times, marker='o', label='remove_at(i)')
         plt.xlabel('Number of terms (n)')
         plt.ylabel('Average time per operation (seconds)')
-        plt.title('PolyList Benchmark: get O(1), insert/remove O(n)')
+        plt.title('HashList Benchmark: get, insert/remove')
         plt.legend()
         plt.grid(True)
         plt.tight_layout()
         try:
-            plt.savefig('polylist_benchmark.png')
-            print('Saved plot to polylist_benchmark.png')
+            plt.savefig('hashlist_benchmark.png')
+            print('Saved plot to hashlist_benchmark.png')
         except Exception:
             pass
         plt.show()
@@ -334,3 +292,4 @@ if __name__ == "__main__":
         print("matplotlib not installed; skipping plot.")
         print("Benchmark results:", dict(
             zip(sizes, zip(get_times, insert_times, remove_times))))
+
