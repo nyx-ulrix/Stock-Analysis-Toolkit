@@ -1,28 +1,28 @@
 """
 ================================================================================
 INF1008 Assignment 1 - Question 1
-Polynomial Linked List Operations
+Linked List Operations
 Singly Linked List ADT: O(1) get(i), O(n) insert_at(i) and remove_at(i)
 ================================================================================
 
 
 Description:
-    Polynomial stored in a SINGLY linked list (Node: .next only; no .prev).
+    Values stored in a SINGLY linked list 
     Auxiliary index_map (position -> Node) gives O(1) get(i). Insert/remove
     do O(1) link updates but O(n) reindexing, so total time is O(n). The
     benchmark graph correctly shows O(1) for get (flat) and O(n) for insert/remove
-    (increasing with n). See RESEARCH_AND_JUSTIFICATION.md.
+    (increasing with n).
 
 Algorithm Complexity (total time per operation):
     - get(i):           O(1)  -- direct index_map[i] lookup (graph: flat)
     - insert_at(i):     O(n)  -- link O(1) + index_map shift O(n) (graph: linear)
     - remove_at(i):     O(n)  -- link O(1) + index_map shift O(n) (graph: linear)
-    - Combine like terms: O(1) via exp_map
+    - Combine like terms: O(1) via key_map
 
 Data Structures Used:
-1. SINGLY LINKED LIST (Primary ADT) - Node: coeff, exp, next only
+1. SINGLY LINKED LIST (Primary ADT) - Node: coeff, key, next only
 2. AUXILIARY: index_map (position i -> Node) - O(1) get(i), O(1) prev = index_map[i-1]
-3. exp_map (exp -> Node) for O(1) combine-like-terms
+3. key_map (key -> Node) for O(1) combine-like-terms
 """
 
 import os
@@ -47,48 +47,34 @@ except ImportError:
 
 
 class Node:
-    """Single node in the polynomial linked list (SINGLY linked: .next only, no .prev)."""
 
-    def __init__(self, coeff, exp):
+    def __init__(self, coeff, key):
         self.coeff = coeff
-        self.exp = exp
+        self.key = key
         self.next = None
         # position (0..size-1), kept in sync for remove_at_by_node
         self.idx = None
 
 
 class HashList:
-    """Polynomial in a SINGLY linked list with auxiliary index_map.
-
-    - get(i): O(1) total (graph flat).
-    - insert_at(i) / remove_at(i): O(n) total (graph linear); link is O(1), reindex O(n).
-    """
-
     def __init__(self):
         self.head = None
         self.tail = None
-        self.exp_map = {}   # exp -> Node (O(1) combine like terms)
+        self.key_map = {}   
         # position i -> Node (O(1) get(i) and O(1) prev = index_map[i-1])
         self.index_map = {}
         self.size = 0
 
     def get(self, index):
-        """O(1): direct access to node at position i via auxiliary index_map."""
         if index < 0 or index >= self.size:
             raise IndexError(f"Index {index} not found")
         node = self.index_map[index]
-        return node.coeff, node.exp
+        return node.coeff, node.key
 
-    def insert_at(self, index, coeff, exp):
-        """
-        Insert term at position index (0..size). If index is None, append (index = size).
-        O(1) link update (prev = index_map[i-1], next = index_map[i]); O(n) index_map shift.
-        """
-
-        # Combine like terms O(1)
-        if exp in self.exp_map:
-            node = self.exp_map[exp]
-            node.coeff += coeff
+    def insert_at(self, index, coeff, key):
+        if key in self.key_map:
+            node = self.key_map[key] 
+            node.coeff += coeff #combines duplicate terms
             if node.coeff == 0 and node.idx is not None:
                 self.remove_at(node.idx)
             return node.idx
@@ -98,9 +84,8 @@ class HashList:
         if index < 0 or index > self.size:
             raise IndexError(f"Index {index} out of range [0, {self.size}]")
 
-        new_node = Node(coeff, exp)
+        new_node = Node(coeff, key)
 
-        # O(1) link: prev and next from auxiliary structure (no Node.prev)
         if index == 0:
             prev_node = None
             next_node = self.head
@@ -127,15 +112,11 @@ class HashList:
         self.index_map[index] = new_node
         new_node.idx = index
 
-        self.exp_map[exp] = new_node
+        self.key_map[key] = new_node
         self.size += 1
         return index
 
     def remove_at(self, index):
-        """
-        Remove node at position index. O(1) unlink (prev = index_map[i-1]);
-        O(n) index_map shift.
-        """
         if index < 0 or index >= self.size:
             raise IndexError(f"Index {index} not found")
         node = self.index_map[index]
@@ -150,8 +131,8 @@ class HashList:
         if index == self.size - 1:
             self.tail = prev_node
 
-        if node.exp in self.exp_map and self.exp_map[node.exp] is node:
-            del self.exp_map[node.exp]
+        if node.key in self.key_map and self.key_map[node.key] is node:
+            del self.key_map[node.key]
         del self.index_map[index]
 
         # Reindex: positions > index shift left (O(n))
@@ -163,7 +144,6 @@ class HashList:
         self.size -= 1
 
     def remove_at_by_node(self, node):
-        """Remove by node reference using its position (node.idx)."""
         if node is None or node.idx is None:
             return
         if 0 <= node.idx < self.size and self.index_map.get(node.idx) is node:
@@ -194,9 +174,9 @@ def benchmark_operations(p, trials=1000):
         #verifies position correctness
         inserted_nodes = []
         for idx in insert_indices:
-            exp = 10**6 + random.randrange(1, 100000)
+            key = 10**6 + random.randrange(1, 100000)
             before = p.size
-            new_idx = p.insert_at(idx, 1, exp)
+            new_idx = p.insert_at(idx, 1, key)
             if new_idx is not None and p.size > before:
                 inserted_nodes.append(p.index_map[new_idx])
         # Remove in reverse order of current index to avoid shifting invalidating indices
@@ -209,9 +189,9 @@ def benchmark_operations(p, trials=1000):
     def remove_test():
         inserted_nodes = []
         for idx in remove_indices:
-            exp = 2 * 10**6 + random.randrange(1, 100000)
+            key = 2 * 10**6 + random.randrange(1, 100000)
             before = p.size
-            new_idx = p.insert_at(idx, 1, exp)
+            new_idx = p.insert_at(idx, 1, key)
             if new_idx is not None and p.size > before:
                 inserted_nodes.append(p.index_map[new_idx])
         for node in sorted(inserted_nodes, key=lambda n: n.idx, reverse=True):
@@ -231,7 +211,7 @@ if __name__ == "__main__":
     # Use dataset if available, else synthetic data
     dataset_files = get_dataset_files()
     chosen = None
-    for name in ['float1000000.txt']:
+    for name in ['float100000.txt']:
         if name in dataset_files:
             chosen = dataset_files[name]
             break
@@ -272,7 +252,6 @@ if __name__ == "__main__":
 
     try:
         import matplotlib.pyplot as plt
-        # Expected: get(i) ~ flat (O(1)); insert_at/remove_at ~ linear in n (O(n))
         plt.plot(sizes, get_times, marker='o', label='get(i)')
         plt.plot(sizes, insert_times, marker='o', label='insert_at(i)')
         plt.plot(sizes, remove_times, marker='o', label='remove_at(i)')
