@@ -62,7 +62,7 @@ class HashList:
     def __init__(self):
         self.head = None
         self.tail = None
-        self.key_map = {}   
+        self.key_map = {}
         # position i -> Node (O(1) get(i) and O(1) prev = index_map[i-1])
         self.index_map = {}
         self.size = 0
@@ -75,8 +75,8 @@ class HashList:
 
     def insert_at(self, index, coeff, key):
         if key in self.key_map:
-            node = self.key_map[key] 
-            node.coeff += coeff #combines duplicate terms
+            node = self.key_map[key]
+            node.coeff += coeff  # combines duplicate terms
             if node.coeff == 0 and node.idx is not None:
                 self.remove_at(node.idx)
             return node.idx
@@ -152,7 +152,6 @@ class HashList:
             self.remove_at(node.idx)
 
 
-
 def benchmark_operations(p, trials=1000):
     print("\n--- Time Complexity Benchmark ---")
 
@@ -173,7 +172,7 @@ def benchmark_operations(p, trials=1000):
     get_time = timeit.timeit(stmt=get_test, number=1)
 
     def insert_test():
-        #verifies position correctness
+        # verifies position correctness
         inserted_nodes = []
         for idx in insert_indices:
             key = 10**6 + random.randrange(1, 100000)
@@ -264,8 +263,11 @@ if __name__ == "__main__":
         plt.grid(True)
         plt.tight_layout()
         try:
-            plt.savefig('hashlist_benchmark.png')
-            print('Saved plot to hashlist_benchmark.png')
+            outputs_dir = os.path.join(_PROJECT_ROOT, 'outputs')
+            os.makedirs(outputs_dir, exist_ok=True)
+            save_path = os.path.join(outputs_dir, 'hashlist_benchmark.png')
+            plt.savefig(save_path)
+            print(f"Saved plot to {save_path}")
         except Exception:
             pass
         plt.show()
@@ -273,4 +275,3 @@ if __name__ == "__main__":
         print("matplotlib not installed; skipping plot.")
         print("Benchmark results:", dict(
             zip(sizes, zip(get_times, insert_times, remove_times))))
-

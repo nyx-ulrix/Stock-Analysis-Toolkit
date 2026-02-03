@@ -66,6 +66,7 @@ CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(CURRENT_DIR)
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
+
 from Datasets.DatasetLoader import load_dataset, get_dataset_files, get_datasets_dir
 
 # Increase recursion limit for Quick Sort
@@ -79,6 +80,7 @@ class Record:
 
 # ---------- Unstable Quick Sort on Record.key ----------
 
+
 def quicksort_partition(arr, low, high):
     pivot = arr[high].key
     i = low - 1
@@ -89,6 +91,7 @@ def quicksort_partition(arr, low, high):
     arr[i + 1], arr[high] = arr[high], arr[i + 1]
     return i + 1
 
+
 def quicksort(arr, low, high):
     if low < high:
         p = quicksort_partition(arr, low, high)
@@ -96,6 +99,7 @@ def quicksort(arr, low, high):
         quicksort(arr, p + 1, high)
 
 # ---------- Stable Merge Sort on Record.key ----------
+
 
 def merge(arr, left, mid, right):
     """Merge with index-based approach to avoid list slicing overhead."""
@@ -126,6 +130,7 @@ def merge(arr, left, mid, right):
         j += 1
         k += 1
 
+
 def merge_sort(arr, left, right):
     if left < right:
         mid = left + (right - left) // 2
@@ -134,6 +139,7 @@ def merge_sort(arr, left, right):
         merge(arr, left, mid, right)
 
 # ---------- Helper: check stability ----------
+
 
 def is_stable(sorted_arr):
     """
@@ -149,6 +155,7 @@ def is_stable(sorted_arr):
         last_by_key[key] = rec.id
     return True
 
+
 def time_sort(sort_fn, arr, name):
     """
     Execute sorting function and return execution time.
@@ -157,6 +164,7 @@ def time_sort(sort_fn, arr, name):
     start = time.time()
     sort_fn(arr)
     return time.time() - start
+
 
 def run_and_report(name, arr, show_details=True):
     """
@@ -240,44 +248,46 @@ def test_with_datasets():
     print("=" * 70)
     print("\nLoading datasets from DatasetLoader...")
     print("n is determined automatically from each dataset file size.\n")
-    
+
     datasets = get_dataset_files()
-    
+
     if not datasets:
         print("No datasets found. Please ensure dataset files (.txt) are available.")
         print("Expected files: int1000.txt, int10000.txt, float1000.txt, etc.")
         return
-    
+
     # Sort datasets by name for organized output
     sorted_datasets = sorted(datasets.items(), key=lambda x: x[0])
-    
+
     print(f"Found {len(datasets)} dataset(s):\n")
     for filename, _ in sorted_datasets:
         print(f"  • {filename}")
     print()
-    
+
     # Test each dataset
     for filename, filepath in sorted_datasets:
         # Load dataset
         data = load_dataset(filepath)
-        
+
         if not data:
             print(f"⚠ Skipped {filename} (empty or unreadable)\n")
             continue
-        
+
         n = len(data)  # n is determined from the loaded data
         print(f"\n{'='*70}")
         print(f"Processing: {filename}")
         print(f"Loaded: {n:,} values (n = {n:,})")
         print(f"{'='*70}")
-        
+
         # Convert to Records - convert float to int for key
-        records = [Record(key=int(value), id=i) for i, value in enumerate(data)]
-        
+        records = [Record(key=int(value), id=i)
+                   for i, value in enumerate(data)]
+
         # Run sorting comparison
         # Show details only for smaller datasets
         show_details = (n <= 10000)
         run_and_report(filename, records, show_details=show_details)
+
 
 def print_summary():
     """Print summary of findings."""
@@ -306,6 +316,7 @@ Key Observations:
    • Quick Sort is faster on average but unreliable on worst cases
 """)
     print("=" * 70)
+
 
 def main():
     # Get script and dataset directories (cached)
@@ -339,9 +350,14 @@ def main():
 
     dataFileName = file_input
 
-    # Resolve file path
-    if file_input.isdigit() and 1 <= int(file_input) <= len(files):
-        dataFileName = datasets[files[int(file_input) - 1]]
+    # Resolve file path with stricter validation for numeric selection
+    if file_input.isdigit():
+        idx = int(file_input)
+        if 1 <= idx <= len(files):
+            dataFileName = datasets[files[idx - 1]]
+        else:
+            print(f"\nInvalid selection: {file_input}. Please choose 1-{len(files)}")
+            return
     elif not os.path.exists(file_input) and os.path.exists(os.path.join(dataset_dir, file_input)):
         dataFileName = os.path.join(dataset_dir, file_input)
 
@@ -429,9 +445,15 @@ def main():
         except RecursionError:
             print("  Status: FAILED - RecursionError (exceeded recursion limit)")
 
-        # Save sorted results to file
+        # Save sorted results to file (dataset directory + project outputs)
         output_filename = "Question3aOutput.txt"
         output_path = os.path.join(dataset_dir, output_filename)
+
+        # Project-level outputs (lowercase and capitalized as requested)
+        outputs_dir = os.path.join(PROJECT_ROOT, 'outputs')
+        Outputs_dir = os.path.join(PROJECT_ROOT, 'Outputs')
+        os.makedirs(outputs_dir, exist_ok=True)
+        os.makedirs(Outputs_dir, exist_ok=True)
 
         try:
             with open(output_path, "w", encoding="utf-8") as f:
@@ -442,6 +464,29 @@ def main():
             print(f"\nSUCCESS: Sorted results saved to '{output_path}'")
         except Exception as e:
             print(f"\nWARNING: Failed to save output file: {e}")
+
+        # Also save copies into project-level outputs folders
+        try:
+            copy_path = os.path.join(outputs_dir, output_filename)
+            with open(copy_path, "w", encoding="utf-8") as f:
+                f.write("MERGE SORT (STABLE) RESULTS:\n")
+                f.write("(key, id)\n")
+                for rec in merge_records:
+                    f.write(f"({rec.key}, {rec.id})\n")
+            print(f"SUCCESS: Also saved copy to '{copy_path}'")
+        except Exception:
+            pass
+
+        try:
+            copy_path2 = os.path.join(Outputs_dir, output_filename)
+            with open(copy_path2, "w", encoding="utf-8") as f:
+                f.write("MERGE SORT (STABLE) RESULTS:\n")
+                f.write("(key, id)\n")
+                for rec in merge_records:
+                    f.write(f"({rec.key}, {rec.id})\n")
+            print(f"SUCCESS: Also saved copy to '{copy_path2}'")
+        except Exception:
+            pass
 
         print(f"\n{'='*70}")
 
