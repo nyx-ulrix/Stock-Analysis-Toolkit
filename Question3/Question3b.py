@@ -120,7 +120,8 @@ def bucket_sort(input_list, verbose=False):
     for i, item in enumerate(input_list):
         # Map value to bucket index: normalize to [0, num_buckets-1]
         # Uses linear interpolation based on value's position in range
-        bi = min(int((item - min_val) / data_range * num_buckets), num_buckets - 1)
+        bi = min(int((item - min_val) / data_range *
+                 num_buckets), num_buckets - 1)
         buckets[bi].append((item, i))
 
     # Sort individual buckets and merge
@@ -181,9 +182,14 @@ def main():
 
     dataFileName = file_input
 
-    # Resolve file path
-    if file_input.isdigit() and 1 <= int(file_input) <= len(files):
-        dataFileName = datasets[files[int(file_input) - 1]]
+    # Resolve file path with stricter validation for numeric selection
+    if file_input.isdigit():
+        idx = int(file_input)
+        if 1 <= idx <= len(files):
+            dataFileName = datasets[files[idx - 1]]
+        else:
+            print(f"\nInvalid selection: {file_input}. Please choose 1-{len(files)}")
+            return
     elif not os.path.exists(file_input) and os.path.exists(os.path.join(dataset_dir, file_input)):
         dataFileName = os.path.join(dataset_dir, file_input)
 
@@ -234,9 +240,15 @@ def main():
             print(
                 f"  ... ({len(sorted_result) - preview_count} more elements)")
 
-        # Save full sorted output to file
+        # Save full sorted output to file (dataset dir + project outputs)
         output_filename = "Question3bOutput.txt"
         output_path = os.path.join(dataset_dir, output_filename)
+
+        # Project-level outputs (lowercase and capitalized)
+        outputs_dir = os.path.join(PROJECT_ROOT, 'outputs')
+        Outputs_dir = os.path.join(PROJECT_ROOT, 'Outputs')
+        os.makedirs(outputs_dir, exist_ok=True)
+        os.makedirs(Outputs_dir, exist_ok=True)
 
         try:
             with open(output_path, "w", encoding="utf-8") as f:
@@ -244,6 +256,23 @@ def main():
             print(f"\nSUCCESS: Full sorted list saved to '{output_path}'")
         except Exception as e:
             print(f"\nWARNING: Failed to save output file: {e}")
+
+        # Also save copies into project-level outputs folders
+        try:
+            copy_path = os.path.join(outputs_dir, output_filename)
+            with open(copy_path, "w", encoding="utf-8") as f:
+                f.write("\n".join(str(x) for x in sorted_result))
+            print(f"SUCCESS: Also saved copy to '{copy_path}'")
+        except Exception:
+            pass
+
+        try:
+            copy_path2 = os.path.join(Outputs_dir, output_filename)
+            with open(copy_path2, "w", encoding="utf-8") as f:
+                f.write("\n".join(str(x) for x in sorted_result))
+            print(f"SUCCESS: Also saved copy to '{copy_path2}'")
+        except Exception:
+            pass
 
         # Verify correctness
         is_sorted = all(sorted_result[i] <= sorted_result[i+1]
