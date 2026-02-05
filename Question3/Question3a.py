@@ -443,17 +443,13 @@ def main():
         except RecursionError:
             print("  Status: FAILED - RecursionError (exceeded recursion limit)")
 
-        # Save sorted results to file (dataset directory + project outputs)
+        # Save sorted results to file in the project Outputs folder only
         output_filename = "Question3aOutput.txt"
-        output_path = os.path.join(dataset_dir, output_filename)
-
-        # Project-level outputs (lowercase and capitalized as requested)
-        outputs_dir = os.path.join(PROJECT_ROOT, 'outputs')
-        Outputs_dir = os.path.join(PROJECT_ROOT, 'Outputs')
+        outputs_dir = os.path.join(PROJECT_ROOT, 'Outputs')
         os.makedirs(outputs_dir, exist_ok=True)
-        os.makedirs(Outputs_dir, exist_ok=True)
 
         try:
+            output_path = os.path.join(outputs_dir, output_filename)
             with open(output_path, "w", encoding="utf-8") as f:
                 f.write("MERGE SORT (STABLE) RESULTS:\n")
                 f.write("(key, id)\n")
@@ -462,29 +458,6 @@ def main():
             print(f"\nSUCCESS: Sorted results saved to '{output_path}'")
         except Exception as e:
             print(f"\nWARNING: Failed to save output file: {e}")
-
-        # Also save copies into project-level outputs folders
-        try:
-            copy_path = os.path.join(outputs_dir, output_filename)
-            with open(copy_path, "w", encoding="utf-8") as f:
-                f.write("MERGE SORT (STABLE) RESULTS:\n")
-                f.write("(key, id)\n")
-                for rec in merge_records:
-                    f.write(f"({rec.key}, {rec.id})\n")
-            print(f"SUCCESS: Also saved copy to '{copy_path}'")
-        except Exception:
-            pass
-
-        try:
-            copy_path2 = os.path.join(Outputs_dir, output_filename)
-            with open(copy_path2, "w", encoding="utf-8") as f:
-                f.write("MERGE SORT (STABLE) RESULTS:\n")
-                f.write("(key, id)\n")
-                for rec in merge_records:
-                    f.write(f"({rec.key}, {rec.id})\n")
-            print(f"SUCCESS: Also saved copy to '{copy_path2}'")
-        except Exception:
-            pass
 
         print(f"\n{'='*70}")
 
