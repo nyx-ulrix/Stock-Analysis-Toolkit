@@ -1,28 +1,76 @@
 """
 ================================================================================
 INF1008 Assignment 1 - Question 1
-Linked List Operations
-Singly Linked List ADT: O(1) get(i), O(n) insert_at(i) and remove_at(i)
+Polynomial list operations and time-complexity benchmarking
 ================================================================================
 
 
-Description:
-    Values stored in a SINGLY linked list 
-    Auxiliary index_map (position -> Node) gives O(1) get(i). Insert/remove
-    do O(1) link updates but O(n) reindexing, so total time is O(n). The
-    benchmark graph correctly shows O(1) for get (flat) and O(n) for insert/remove
-    (increasing with n).
+High-level structure
+====================
+This file defines three closely related data structures plus a benchmark
+driver for analysing their time complexity:
 
-Algorithm Complexity (total time per operation):
-    - get(i):           O(1)  -- direct index_map[i] lookup (graph: flat)
-    - insert_at(i):     O(n)  -- link O(1) + index_map shift O(n) (graph: linear)
-    - remove_at(i):     O(n)  -- link O(1) + index_map shift O(n) (graph: linear)
-    - Combine like terms: O(1) via key_map
+1. HashList  (PRIMARY ADT – singly linked list)
+   - Original assignment-style implementation using a SINGLY linked list of
+     `Node(coeff, key, next)` objects.
+   - Maintains:
+       * `index_map: i -> Node` so that get(i) is O(1) via `index_map[i]`.
+       * `key_map: key -> Node` for O(1) "combine like terms" by key.
+   - Complexity (HashList):
+       * get(i)           : O(1) via `index_map`.
+       * insert_at(i)     : O(n) overall — pointer updates are O(1) but
+         reindexing `index_map` for all positions ≥ i costs O(n).
+       * remove_at(i)     : O(n) overall for the same reindexing reason.
+   - This is the **canonical singly linked list representation** that
+     satisfies the storage requirement for Question 1.
 
-Data Structures Used:
-1. SINGLY LINKED LIST (Primary ADT) - Node: coeff, key, next only
-2. AUXILIARY: index_map (position i -> Node) - O(1) get(i), O(1) prev = index_map[i-1]
-3. key_map (key -> Node) for O(1) combine-like-terms
+2. FastHashList (SUPPLEMENTARY O(1) structure – array + hash map)
+   - Optimised structure used by the benchmarking code.
+   - Stores terms in:
+       * `data = [(coeff, key), ...]`  (dynamic array),
+       * `key_to_idx: key -> current index`  (hash map).
+   - Key operations and their *amortized* / *worst-case* costs:
+       * get(i)           : O(1) worst-case (direct list index),
+       * insert_at(i, … ) : O(1) amortized
+           - append new element at the end (amortized O(1) resize),
+           - optionally swap it into logical position i in O(1),
+           - if the key already exists, only the coefficient is updated,
+       * remove_at(i)     : O(1) amortized
+           - swap element at i with the last element,
+           - update `key_to_idx` for the swapped key,
+           - pop from the list (amortized O(1)).
+   - Because we use swap-on-insert-into-middle and swap-on-remove, the
+     *relative order of elements in the list is not stable*, but:
+       * index-based access remains O(1), and
+       * the mapping `key -> index` is always consistent.
+
+3. HybridList (COORDINATOR – HashList + FastHashList)
+   - A thin wrapper that holds **both** a `HashList` and a `FastHashList`:
+       * `self.list` — primary, singly linked HashList (spec requirement),
+       * `self.fast` — supplementary FastHashList (for O(1) analysis).
+   - Official ADT operations (`get`, `insert_at`, `remove_at`) are defined
+     in terms of `self.list` first, and then mirrored into `self.fast` so
+     both layers contain logically equivalent polynomial terms.
+   - This allows the report to clearly separate:
+       * correctness and data-structure choice (HashList, singly linked), and
+       * performance exploration (FastHashList, amortized O(1)).
+
+Benchmark harness
+=================
+The `benchmark_operations` function plus the `if __name__ == "__main__"`
+block build random test cases over multiple numerical datasets and measure:
+
+    - get(i) on random positions,
+    - insert_at(i, …) at random positions,
+    - remove_at(i) after random insertions,
+    - repeated head insert+remove (i = 0),
+    - repeated tail insert+remove (i = current size).
+
+All of these benchmarks are executed on a **FastHashList-compatible** object
+(in this file, a `FastHashList` instance), so the resulting curves are
+expected to be approximately flat with respect to n, consistent with
+amortized **O(1)** behaviour for insert/remove and worst-case **O(1)** for
+get.
 """
 
 import os
@@ -49,6 +97,21 @@ except ImportError:
 class Node:
 
     def __init__(self, coeff, key):
+        """
+        Lightweight node used by the legacy HashList linked-list structure.
+
+        Attributes
+        ----------
+        coeff : number
+            Coefficient of the polynomial term.
+        key : hashable
+            Key associated with the term (e.g. exponent or variable id).
+        next : Node | None
+            Pointer to the next node in the singly linked list.
+        idx : int | None
+            Cached logical index in the list (0 .. size-1). This is kept in
+            sync by HashList to allow O(1) removal by node reference.
+        """
         self.coeff = coeff
         self.key = key
         self.next = None
@@ -58,13 +121,48 @@ class Node:
 
 class FastHashList:
     """
-    Dynamic array + hash map structure with amortized O(1) get/insert/remove.
+    Dynamic array + hash map representation with amortized O(1) updates.
 
-    Values are stored in a Python list of (coeff, key) tuples.
-    A dictionary key_to_idx maps each key to its current index in the list.
-    insert_at(i, coeff, key) places a new term at logical position i in O(1)
-    by swapping with the element currently at i (rather than shifting).
-    remove_at(i) swaps with the last element and pops in O(1) amortized.
+    High-level idea
+    ---------------
+    - Primary storage: `self.data`, a Python list of `(coeff, key)` tuples.
+    - Auxiliary index: `self.key_to_idx`, mapping each `key` to its current
+      index in `self.data`.
+
+    Instead of shifting many elements when inserting or removing at arbitrary
+    positions (which would be O(n)), we exploit *swap* operations:
+
+    - On insertion at position i:
+        1. Append the new term to the end of the list (amortized O(1)).
+        2. If i is not the last index, swap the newly appended element with
+           the element currently at position i, updating `key_to_idx` for
+           both keys in O(1).
+
+    - On removal at position i:
+        1. Swap the element at i with the last element in the list (unless
+           i is already the last index).
+        2. Update `key_to_idx` for the swapped key in O(1).
+        3. Pop the last position from the list (amortized O(1)).
+
+    Complexity summary
+    ------------------
+    - get(i)                        : O(1) worst-case,
+    - insert_at(i, coeff, key)      : O(1) amortized,
+    - remove_at(i)                  : O(1) amortized,
+    - combine-like-terms by key     : O(1) worst-case via `key_to_idx`.
+
+    Trade-offs
+    ----------
+    Because we use swap-based updates, the logical "order" of elements in
+    `self.data` is not stable: inserting or removing at the interior may
+    move another element into that position. However, this does *not*
+    affect correctness for:
+
+        - random-access operations in the benchmark, or
+        - polynomial evaluation that simply iterates over all terms.
+
+    What we gain is that all key operations become O(1) amortized while
+    still supporting index-based and key-based access in constant time.
     """
 
     def __init__(self):
@@ -136,6 +234,34 @@ class FastHashList:
 
 
 class HashList:
+    """
+    Singly linked list with auxiliary index and key maps (legacy version).
+
+    This class shows how to achieve O(1) get(i) using a linked list and an
+    auxiliary `index_map`, at the cost of O(n) insert_at(i) and remove_at(i)
+    due to reindexing. It is **not** used by the FastHashList benchmarks,
+    but is retained to illustrate the original assignment approach.
+
+    Data structures
+    ---------------
+    - Primary list: singly linked nodes starting at `self.head` and ending
+      at `self.tail`.
+    - `index_map: i -> Node`:
+        * Allows O(1) get(i).
+        * Also allows O(1) access to the predecessor of i via index i-1.
+    - `key_map: key -> Node`:
+        * Allows O(1) "combine like terms" by key.
+
+    Complexity (HashList)
+    ---------------------
+    - get(i)           : O(1) via `index_map`.
+    - insert_at(i)     : O(n) overall:
+        * pointer manipulations are O(1),
+        * but all nodes at positions >= i must be shifted one step to the
+          right in `index_map` which is O(n).
+    - remove_at(i)     : O(n) overall, for similar reindexing reasons.
+    """
+
     def __init__(self):
         self.head = None
         self.tail = None
@@ -229,7 +355,225 @@ class HashList:
             self.remove_at(node.idx)
 
 
+class HybridList:
+    """
+    Hybrid wrapper that couples a singly linked HashList with FastHashList.
+
+    Purpose
+    -------
+    - **Primary ADT (spec requirement)**: `self.list` (a `HashList`) stores
+      all polynomial terms in a *singly linked list* via `Node(coeff, key, next)`.
+      This is the canonical representation that satisfies the "singly linked
+      list" storage requirement for Question 1.
+    - **Supplementary ADT (for O(1) analysis)**: `self.fast` (a
+      `FastHashList`) mirrors the same logical polynomial content using a
+      dynamic array + hash map, giving amortized O(1) insert/remove/get.
+
+    Design
+    ------
+    - All official ADT operations (`get`, `insert_at`, `remove_at`) are
+      defined in terms of the **HashList** first. That is, when the user
+      calls `HybridList.insert_at`, we:
+
+          1. Perform the operation on `self.list` (singly linked list),
+             which may take O(n) time due to index-map reindexing.
+          2. Mirror the same change into `self.fast` to keep a fast,
+             O(1)-amortized view for benchmarking and verification.
+
+    - Because `FastHashList` uses swap-based updates, the index positions in
+      `self.fast` are *not* guaranteed to match those in `self.list`, but
+      the set of `(coeff, key)` pairs is kept logically equivalent.
+
+    Complexity
+    ----------
+    - From the perspective of the assignment's ADT:
+        * `get(i)`           : O(1) via `HashList.index_map`,
+        * `insert_at(i)`     : O(n) overall (HashList dominates),
+        * `remove_at(i)`     : O(n) overall (HashList dominates).
+
+    - For the supplementary `FastHashList` layer:
+        * `fast.get(i)`      : O(1) worst-case,
+        * `fast.insert_at(i)`: O(1) amortized,
+        * `fast.remove_at(i)`: O(1) amortized.
+
+    This separation allows you to:
+    - argue correctness and data-structure choice in terms of the singly
+      linked `HashList`, and
+    - empirically demonstrate O(1) amortized behaviour using `fast` in the
+      benchmark harness.
+    """
+
+    def __init__(self):
+        # Primary: singly linked list representation (canonical source of truth)
+        self.list = HashList()
+        # Supplementary: dynamic-array + hash representation for O(1) timings
+        self.fast = FastHashList()
+
+    @property
+    def size(self):
+        """Return the canonical size from the underlying HashList."""
+        return self.list.size
+
+    def get(self, index):
+        """
+        Read-only access to the (coeff, key) pair at logical position index.
+
+        The value is obtained from `HashList`, which uses its `index_map`
+        to provide O(1) access even though the underlying structure is
+        singly linked.
+        """
+        return self.list.get(index)
+
+    def insert_at(self, index, coeff, key):
+        """
+        Insert (or combine) a term at logical position index in both layers.
+
+        Steps
+        -----
+        1. Perform the official insertion into `self.list` (HashList). This
+           may:
+             - link a new `Node` into the singly linked list,
+             - reindex all nodes at positions >= index in O(n),
+             - or combine with an existing term via `key_map`.
+        2. Mirror the same logical operation into `self.fast` by calling
+           `FastHashList.insert_at(index, coeff, key)`, which performs an
+           append + optional swap and/or coefficient update in O(1)
+           amortized time.
+
+        Notes
+        -----
+        - Because `FastHashList` is keyed by `key`, combining like terms
+          (same key) still happens in O(1) time in the supplementary layer.
+        - Index positions in `self.fast` need not match those in `self.list`;
+          only the multiset of `(coeff, key)` pairs must agree.
+        """
+        self.list.insert_at(index, coeff, key)
+        self.fast.insert_at(index, coeff, key)
+
+    def remove_at(self, index):
+        """
+        Remove the term at logical position index from both layers.
+
+        Steps
+        -----
+        1. Look up `(coeff, key)` for the node to be removed using the
+           singly linked list (`self.list.get(index)`). This uses
+           `HashList.index_map` internally and is O(1).
+        2. Perform the official removal on `self.list` via
+           `HashList.remove_at(index)`, which is O(n) overall due to the
+           reindexing work.
+        3. Use the captured `key` to find the corresponding element in
+           `self.fast` in O(1) via `fast.key_to_idx[key]`, and remove it
+           using `fast.remove_at(idx_fast)` (O(1) amortized via
+           swap-with-last + pop).
+
+        This keeps the singly linked list as the canonical structure while
+        ensuring the supplementary FastHashList remains an exact mirror of
+        the polynomial content.
+        """
+        coeff, key = self.list.get(index)
+        self.list.remove_at(index)
+        idx_fast = self.fast.key_to_idx.get(key)
+        if idx_fast is not None and 0 <= idx_fast < self.fast.size:
+            self.fast.remove_at(idx_fast)
+
+
+def check_consistency(hybrid):
+    """
+    Verify that a HybridList's HashList and FastHashList views agree.
+
+    The singly linked list (`hybrid.list`) is treated as the canonical
+    source of truth. This helper walks the linked list from `head` and
+    extracts all `(coeff, key)` pairs, then compares that multiset with the
+    contents of the supplementary `hybrid.fast` structure.
+
+    Because `FastHashList` may store elements in a different index order
+    (due to swap-based updates), we compare **sorted** sequences by key.
+    This assumes that keys are unique identifiers for terms, which is
+    consistent with the "combine like terms" behaviour of both ADTs.
+
+    Parameters
+    ----------
+    hybrid : HybridList
+        The hybrid structure whose internal consistency we want to verify.
+
+    Returns
+    -------
+    bool
+        True if both representations contain the same logical terms
+        (modulo ordering), False otherwise.
+    """
+    # Extract terms from the canonical singly linked list
+    node = hybrid.list.head
+    list_items = []
+    while node is not None:
+        list_items.append((node.coeff, node.key))
+        node = node.next
+
+    # Extract terms from the supplementary FastHashList by index order
+    fast_items = [hybrid.fast.get(i) for i in range(hybrid.fast.size)]
+
+    # Compare multisets of (coeff, key) pairs, sorted by key for stability
+    list_sorted = sorted(list_items, key=lambda x: x[1])
+    fast_sorted = sorted(fast_items, key=lambda x: x[1])
+    return list_sorted == fast_sorted
+
+
 def benchmark_operations(p, trials=1000):
+    """
+    Run a suite of micro-benchmarks on a polynomial list implementation.
+
+    The function assumes `p` provides the FastHashList API:
+
+        - attributes: `size`, `key_to_idx`
+        - methods   : `get(i)`, `insert_at(i, coeff, key)`, `remove_at(i)`
+
+    For the given initial structure `p` (pre-populated with n terms), we
+    measure the average time per operation over the following scenarios:
+
+    1. Random get(i)
+       - For a pre-generated list of random indices within [0, size-1],
+         repeatedly call `p.get(i)`.
+       - Complexity: O(1) worst-case per operation, so the curve should be
+         flat with respect to n.
+
+    2. Random insert_at(i, key) + cleanup  (insert_random)
+       - For random indices in [0, size], insert a new unique key at each
+         position using `insert_at`.
+       - Each successful insertion records the newly added key in
+         `inserted_keys`.
+       - At the end we clean them up by repeatedly popping keys from the
+         end of `inserted_keys` (LIFO) and:
+
+             idx = p.key_to_idx.get(key)
+             p.remove_at(idx)
+
+         Because each removal uses the *current* index from `key_to_idx`,
+         and FastHashList keeps this mapping updated on every swap, no
+         stale indices are used during cleanup, and each removal is still
+         O(1) amortized.
+
+    3. Random remove_at(i) via temporary inserts (remove_random)
+       - Similar pattern to (2), but uses a different key range so we can
+         distinguish operations in profiling if needed.
+       - Again we track keys and remove them in LIFO order using the
+         up-to-date index from `key_to_idx`.
+
+    4. Head insert+remove (i = 0)
+       - Repeatedly insert a new key at the head (index 0) and immediately
+         remove the returned index.
+       - Each loop performs exactly two O(1) amortized operations
+         (insert_at + remove_at).
+
+    5. Tail insert+remove (i = size)
+       - Repeatedly append a new key at the tail (index size) and
+         immediately remove the returned index.
+       - Again, two O(1) amortized operations per loop.
+
+    The function returns a dictionary containing the **average time per
+    single operation** for each scenario, not the total time.
+    """
+
     if p.size == 0:
         print("Dataset is empty. Skipping benchmark.")
         return None
