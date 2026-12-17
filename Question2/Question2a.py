@@ -238,13 +238,56 @@ def print_table(title, rows, cols):
         print(line)
 
 
+def plot_results(fft_rows, sat_random, sat_unsat, sat_last, save_path):
+    """Two panels: FFT time vs a scaled n log n curve, SAT time per workload."""
+    try:
+        import matplotlib.pyplot as plt
+    except ImportError:
+        print("matplotlib not installed; skipping plot.")
+        return
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+    ns = [r["n"] for r in fft_rows]
+    ms = [r["ms_avg"] for r in fft_rows]
+    # Scale n log n so it meets the measured curve at the largest n
+    k = ms[-1] / fft_rows[-1]["n_log2_n"]
+    ax1.plot(ns, ms, marker="o", label="measured FFT")
+    ax1.plot(ns, [k * r["n_log2_n"] for r in fft_rows], "--",
+             label="c · n log2 n")
+    ax1.set_xscale("log", base=2)
+    ax1.set_xlabel("n (input length)")
+    ax1.set_ylabel("average time (ms)")
+    ax1.set_title("Radix-2 FFT: O(n log n)")
+    ax1.legend()
+    ax1.grid(True, which="both", alpha=0.3)
+
+    for rows, label in ((sat_unsat, "UNSAT (full scan)"),
+                        (sat_last, "only last assignment SAT"),
+                        (sat_random, "random 3-CNF")):
+        ax2.plot([r["n"] for r in rows], [r["ms"] for r in rows],
+                 marker="o", label=label)
+    ax2.axhline(sat_unsat[0]["time_limit_s"] * 1000, color="grey",
+                linestyle=":", label="timeout")
+    ax2.set_yscale("log")
+    ax2.set_xlabel("n (variables)")
+    ax2.set_ylabel("time (ms, log scale)")
+    ax2.set_title("Brute-force SAT: O(2^n · m)")
+    ax2.legend()
+    ax2.grid(True, which="both", alpha=0.3)
+
+    fig.tight_layout()
+    fig.savefig(save_path, dpi=120)
+    plt.close(fig)
+    print(f"Saved: {os.path.basename(save_path)}")
+
+
 # =============================================================================
 # MAIN
 # =============================================================================
 def main():
     # Ensure project-level outputs directory exists
     PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    outputs_dir = os.path.join(PROJECT_ROOT, 'outputs')
+    outputs_dir = os.path.join(PROJECT_ROOT, 'Outputs')
     os.makedirs(outputs_dir, exist_ok=True)
 
     # FFT sizes must be powers of 2
@@ -292,6 +335,9 @@ def main():
         cols=["n", "workload", "status", "checked_frac", "ms"]
     )
     print("Saved: sat_results.csv")
+
+    plot_results(fft_rows, sat_random, sat_unsat, sat_last,
+                 os.path.join(outputs_dir, "fft_vs_sat_benchmark.png"))
 
     print("\nNotes:")
     print("1) If SAT(random) looks 'fast', it's because it often finds a satisfying assignment early.")
