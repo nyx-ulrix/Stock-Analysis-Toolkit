@@ -81,7 +81,7 @@ def main():
         print("-" * 55)
         print("Running Recurrence Simulation T(n) = 3T(n/2) + log n")
         print("-" * 55)
-        print("Type 'end' to end the programn")
+        print("Type 'end' to end the program")
 
         # Run simulation with n=8 as per description
         n_input = input("Enter a number of datasets(e.g. 8,16,32,64,128): ").strip()

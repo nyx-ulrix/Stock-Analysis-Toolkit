@@ -338,7 +338,6 @@ class HashList:
 
         if node.key in self.key_map and self.key_map[node.key] is node:
             del self.key_map[node.key]
-        del self.index_map[index]
 
         # Reindex: positions > index shift left (O(n))
         for j in range(index + 1, self.size):
@@ -761,7 +760,7 @@ if __name__ == "__main__":
         plt.grid(True)
         plt.tight_layout()
         try:
-            outputs_dir = os.path.join(_PROJECT_ROOT, 'outputs')
+            outputs_dir = os.path.join(_PROJECT_ROOT, 'Outputs')
             os.makedirs(outputs_dir, exist_ok=True)
             save_path = os.path.join(
                 outputs_dir, 'fast_hashlist_benchmark_avg_every_500.png')
