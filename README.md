@@ -77,7 +77,7 @@ Type a menu code (`1`, `2a`, `2b`, `3a`, `3b`, `A`, `Q`) and press Enter. Questi
 
 ## Visual demo
 
-Full screen recording (54 s, terminal): [docs/media/demo.mp4](docs/media/demo.mp4)
+Full screen recording (35 s, terminal): [docs/media/demo.mp4](docs/media/demo.mp4)
 
 | Main menu | Bucket sort on 1,000,000 floats |
 |---|---|
