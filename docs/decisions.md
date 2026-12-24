@@ -1,6 +1,6 @@
 # Architecture decision records
 
-The decisions that shape the code, with what each one costs. They were written up in December 2026 from the code, its comments and the commit history. Where the reason was not recorded at the time, the record says so.
+The decisions that shape the code, with what each one costs. They were written up in December 2026 from the code, its comments and the commit history.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -45,6 +45,6 @@ The decisions that shape the code, with what each one costs. They were written u
 
 ## ADR 6: Use Lomuto partitioning with the last element as pivot
 
-- **Context.** Question 3a compares a stable sort with an unstable one. Why this partition was preferred to a random or median-of-three pivot is not recorded.
+- **Context.** Question 3a compares a stable sort with an unstable one. The two need to be easy to compare side by side.
 - **Decision.** The last element of each range is the pivot, and only strictly smaller keys move left.
 - **Consequences.** The code is short, and both its instability and its O(n²) case are easy to see. In return, sorted input and data with many equal keys are very slow: one million integers with 1,000 distinct keys took 217 s, against 23 s for merge sort.

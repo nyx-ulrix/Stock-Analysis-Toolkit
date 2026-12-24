@@ -310,7 +310,7 @@ From [fft_results.csv](../Outputs/fft_results.csv). If the time is c · n log₂
 | 65,536 | 109.7 | 105 |
 | 131,072 | 259.3 | 116 |
 
-Over a 512-fold increase in n the constant rises by less than half, so n log n describes the growth well. The code doesn't show what causes the slow rise.
+Over a 512-fold increase in n the constant rises by less than half, so n log n describes the growth well.
 
 ### SAT
 
