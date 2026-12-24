@@ -5,8 +5,8 @@
 1. Set up a virtual environment and install matplotlib (see the README's Quick start).
 2. Start the menu: `python CLIMainInterface.py`.
 3. Type `3b` and press Enter. The script lists the 8 bundled datasets.
-4. Type `5` to pick `int1000.txt`. You will see dataset statistics, bucket statistics (32 buckets for n = 1,000), the first 10 sorted values, `Verification: ✓ PASSED` and the runtime.
-5. Press Enter to return to the menu, then try `3b` again with `4` (`float1000000.txt`). One million values sort in a few seconds, and the load balance stays close to 1×, which is why bucket sort averages O(n + k) on uniformly distributed data.
+4. Type `5` to pick `int1000.txt`. You will see dataset statistics, bucket statistics (31 buckets for n = 1,000), the first 10 sorted values, `Verification: ✓ PASSED` and the runtime.
+5. Press Enter to return to the menu, then try `3b` again with `4` (`float1000000.txt`). One million values sort in a few seconds, and the load balance stays close to 1×, because the values are spread evenly. [What that means for the running time](implementation.md#bucket-sort).
 6. Type `q` to quit. The full sorted output is in `Outputs/Question3bOutput.txt`.
 
 ## Tutorial: seeing stability for yourself
@@ -18,9 +18,9 @@
 
 ## Tutorial: watching complexity curves
 
-- `2a` runs for about 35 s. It prints FFT and SAT tables and saves `Outputs/fft_vs_sat_benchmark.png`. In the SAT panel, the UNSAT line rises about ×4 for every +2 variables (2ⁿ) until it reaches the 1 s timeout.
+- `2a` runs for about 35 s. It prints FFT and SAT tables and saves `Outputs/fft_vs_sat_benchmark.png`. In the SAT panel, the UNSAT line rises about ×4 for every +2 variables (2ⁿ) until it reaches the 1 s timeout. [Recorded numbers](implementation.md#recorded-results).
 - `1` runs for 3–4 minutes. It rebuilds a `FastHashList` at every n from 500 to 100,000, times 5 operations, then saves and shows `Outputs/fast_hashlist_benchmark_avg_every_500.png`. Flat lines mean O(1).
-- `2b` with n = 8, 16 and 32: count the lines at each depth (1, 3, 9, 27, …) to see the 3^k branching behind O(n^1.585).
+- `2b` with n = 8, 16 and 32: count the calls at each depth (1, 3, 9, 27, …) to see the 3^k branching behind O(n^1.585).
 
 ## How to: use your own dataset
 

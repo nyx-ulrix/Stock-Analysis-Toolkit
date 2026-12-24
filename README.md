@@ -1,66 +1,136 @@
 # DSA Benchmarking Suite
 
-A menu-driven Python CLI that implements classic data structures and algorithms from scratch and **measures** them against their Big-O claims: a polynomial linked list with O(1) indexing, a radix-2 FFT against brute-force SAT, a divide-and-conquer recurrence simulator, merge sort vs quick sort stability, and bucket sort on datasets of up to one million values. Every benchmark writes its timings to CSV or a matplotlib chart, so you can see the complexity curves.
+**Classic data structures and algorithms written from scratch in Python, then timed against their Big-O claims.**
 
-> Built as a group assignment for **INF1008 Data Structures & Algorithms** (2025). The repository is named `Stock-Analysis-Toolkit` for historical reasons; it contains no stock-market code.
+[Implementation](docs/implementation.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions.md) · [API reference](docs/reference.md) · [Tutorials](docs/tutorials.md) · [Development](docs/development.md) · [Troubleshooting](docs/troubleshooting.md)
+
+![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)
+![matplotlib](https://img.shields.io/badge/matplotlib-3.7%2B-11557C)
+![unittest](https://img.shields.io/badge/tests-unittest-417E38)
+![INF1008](https://img.shields.io/badge/coursework-INF1008-555555)
+
+Textbooks state that an algorithm is O(n log n) or O(2ⁿ). This suite lets a student see it. A menu runs five programs that build a polynomial list with O(1) indexing, a radix-2 FFT, a brute-force SAT solver, a divide-and-conquer recurrence, and three sorting algorithms, on inputs of up to one million values. The programs print timings and traces, and two of them draw charts of the growth.
 
 ![CLI demo](docs/media/demo.gif)
 
-**Skills demonstrated:** Python 3 · matplotlib · algorithm design and asymptotic analysis (O(1) amortized, O(n log n), O(2ⁿ), Master Theorem) · custom data structures (singly linked list + hash index, swap-and-pop dynamic array) · empirical benchmarking with `timeit`/`perf_counter` · iterative Cooley–Tukey FFT with bit-reversal · stable vs unstable sorting · bucket sort with √n buckets · CLI design and subprocess orchestration · unit testing with `unittest`.
+[Watch the full recording](docs/media/demo.mp4) (35 seconds, terminal)
 
----
+> **About the name.** The repository is called `Stock-Analysis-Toolkit` for historical reasons. It contains no stock-market code: its input files are plain lists of numbers. The project that analyses share prices is the separate [stock-analysis-project](https://github.com/nyx-ulrix/stock-analysis-project). [How the two differ](docs/implementation.md#not-to-be-confused-with-stock-analysis-project).
+
+Built as a group assignment for **INF1008 Data Structures & Algorithms**, January to February 2026. Tests, charts and documentation were added in December 2026.
 
 ## Contents
 
-- [Features](#features)
-- [Architecture](#architecture)
-- [Quick start](#quick-start)
-- [Visual demo](#visual-demo)
-- [Results at a glance](#results-at-a-glance)
-- [Project layout](#project-layout)
-- [Tech stack](#tech-stack)
-- [Testing](#testing)
-- [Further docs](#further-docs)
-- [Credits](#credits)
+[Features](#features) · [Screens and charts](#screens-and-charts) · [Results](#results) · [Skills demonstrated](#skills-demonstrated) · [System diagram](#system-diagram) · [Data flow](#data-flow) · [Engineering trade-offs](#engineering-trade-offs) · [Tech stack](#tech-stack) · [Quickstart](#quickstart) · [Configuration](#configuration) · [Testing](#testing) · [Project structure](#project-structure) · [Documentation](#documentation) · [Credits](#credits)
 
 ## Features
 
-| Menu | Module | What it does | Complexity shown |
-|---|---|---|---|
-| `1` | `Question1/Question1.py` | Polynomial terms stored in a **singly linked list** (`HashList`) with an index map for O(1) `get(i)` and a key map that combines like terms. A mirrored **`FastHashList`** (dynamic array + hash map, swap-and-pop) makes insert and remove O(1) amortized. Benchmarks 5 operations every 500 terms up to n = 100,000 and plots them. | O(1) get, O(n) vs O(1) amortized insert/remove |
-| `2a` | `Question2/Question2a.py` | Iterative in-place **radix-2 FFT** (n = 2⁸ … 2¹⁷) and **brute-force CNF-SAT** on three workloads (random 3-CNF, forced UNSAT, only-last-assignment SAT) with a 1 s timeout per size. Writes CSVs and a two-panel chart. | O(n log n) vs O(2ⁿ · m) |
-| `2b` | `Question2/Question2b.py` | Simulates an MRT sensor-monitoring system that splits the track in half and runs three recursive checks, printing an indented recursion trace with timings. | T(n) = 3T(n/2) + log n = O(n^log₂3) ≈ O(n^1.585) |
-| `3a` | `Question3/Question3a.py` | **Merge sort** (stable, `<=` merge) vs Lomuto **quick sort** (unstable) on `(key, id)` records loaded from a dataset, with a stability checker and speed comparison. | O(n log n) vs O(n log n) avg / O(n²) worst |
-| `3b` | `Question3/Question3b.py` | **Bucket sort** with √n buckets and stable `(value, index)` tuples; prints bucket load statistics, verifies the result and saves it. | O(n + k) average |
-| `A` | `CLIMainInterface.py` | Runs every question in sequence. | — |
+| Menu | Program | What it does | Complexity shown |
+| --- | --- | --- | --- |
+| `1` | [Question1.py](Question1/Question1.py) | Stores polynomial terms in a singly linked list (`HashList`) with an index map for O(1) `get(i)` and a key map that combines like terms. A mirrored `FastHashList` (array plus hash map) inserts and removes by swapping. Times five operations at 200 sizes up to n = 100,000. | O(n) against O(1) amortised insert and remove |
+| `2a` | [Question2a.py](Question2/Question2a.py) | Iterative in-place radix-2 FFT for n = 2⁸ to 2¹⁷, and a brute-force SAT solver on three workloads with a one-second limit per size. Writes two CSVs and a chart. | O(n log n) against O(2ⁿ · m) |
+| `2b` | [Question2b.py](Question2/Question2b.py) | Simulates an MRT sensor-monitoring recursion with three checks on half the track, and prints an indented trace. | T(n) = 3T(n/2) + log n, so Θ(n^log₂3) ≈ Θ(n^1.585) |
+| `3a` | [Question3a.py](Question3/Question3a.py) | Sorts `(key, id)` records with merge sort and Lomuto quick sort, then checks which one kept equal keys in order. | O(n log n) against O(n log n) average, O(n²) worst |
+| `3b` | [Question3b.py](Question3/Question3b.py) | Bucket sort with √n buckets. Prints how evenly the buckets filled and verifies the result. | O(n log n) with this bucket count ([why](docs/implementation.md#bucket-sort)) |
+| `A` | [CLIMainInterface.py](CLIMainInterface.py) | Runs all five in order. | |
 
-Common to all: a shared `Datasets/DatasetLoader.py` reads whitespace- or comma-separated numbers, and every script can also be run standalone.
+Every program also runs on its own, without the menu.
 
-## Architecture
+## Screens and charts
+
+| Main menu | Bucket sort on 1,000,000 floats |
+| --- | --- |
+| ![Menu](docs/media/cli-menu.png) | ![Bucket sort](docs/media/bucket-sort-1m.png) |
+| **Recurrence trace** | **Merge sort (stable) and quick sort (unstable)** |
+| ![Recurrence](docs/media/recurrence-trace.png) | ![Sorting](docs/media/merge-vs-quick-sort.png) |
+
+**FFT against brute-force SAT.** The FFT follows a scaled n log n curve. SAT time doubles with each added variable until it reaches the one-second limit.
+
+![FFT vs SAT](Outputs/fft_vs_sat_benchmark.png)
+
+**Array-backed list against linked list.** The left chart covers n = 500 to 100,000. The right one is from an earlier version of the benchmark, at n = 1,000, 5,000 and 10,000.
+
+| `FastHashList`: flat | `HashList`: insert and remove grow with n |
+| --- | --- |
+| ![FastHashList](Outputs/fast_hashlist_benchmark_avg_every_500.png) | ![HashList](Outputs/hashlist_benchmark.png) |
+
+## Results
+
+Recorded on a Windows 11 laptop with CPython 3.11. Timings depend on the machine and its load; the shape is what matters.
+
+| Benchmark | Recorded result |
+| --- | --- |
+| FFT, n = 131,072 | 259 ms in [fft_results.csv](Outputs/fft_results.csv); about 1.5 s in the chart above |
+| SAT, unsatisfiable formula | 0.36 ms at n = 10, 99 ms at 18, 394 ms at 20, over 1 s at 22 in [sat_results.csv](Outputs/sat_results.csv); the chart reaches the limit at 20 |
+| Bucket sort, 1M floats | About 3 to 5 s; 1,000 buckets; largest bucket 1.10 times the average |
+| Merge and quick sort, 10,000 records | Quick sort 1 to 3 times faster; merge stable, quick not |
+| Merge and quick sort, 1M integers with keys 0 to 999 | Merge 23 s, quick 217 s, because of the duplicate keys |
+| `FastHashList`, n up to 100,000 | Every operation stays around 10⁻⁶ s |
+
+The committed CSVs and the chart come from two different runs, which is why their absolute times differ. Both show the same growth. [Full tables and analysis](docs/implementation.md#recorded-results)
+
+## Skills demonstrated
+
+- **Data structures:** a singly linked list with index and key maps, and a swap-and-pop array with a hash index, kept in step by a wrapper ([Question1.py](Question1/Question1.py)).
+- **Algorithms:** in-place Cooley–Tukey FFT with bit reversal and bitmask SAT search ([Question2a.py](Question2/Question2a.py)); merge sort, quick sort and bucket sort ([Question3/](Question3)).
+- **Analysis:** Master Theorem, amortised cost, and stability, each compared with a measurement ([implementation.md](docs/implementation.md)).
+- **Benchmarking:** repeated trials, fixed seeds, timeouts, CSV output and matplotlib charts (`bench_fft`, `bench_sat`, `benchmark_operations`).
+- **Testing:** eight `unittest` checks, including the FFT against a direct DFT and 200 random list operations ([test_algorithms.py](tests/test_algorithms.py)).
+- **Tooling:** a menu that isolates each program in its own process ([CLIMainInterface.py](CLIMainInterface.py)) and a tolerant number loader ([DatasetLoader.py](Datasets/DatasetLoader.py)).
+
+## System diagram
 
 ```mermaid
 flowchart LR
-    U([User at terminal]) --> CLI[CLIMainInterface.py<br/>menu loop]
-    CLI -- "subprocess.run(sys.executable, script)" --> Q1[Question1.py<br/>HashList / FastHashList / HybridList]
-    CLI --> Q2a[Question2a.py<br/>FFT + brute-force SAT]
-    CLI --> Q2b[Question2b.py<br/>recurrence simulator]
-    CLI --> Q3a[Question3a.py<br/>merge vs quick sort]
-    CLI --> Q3b[Question3b.py<br/>bucket sort]
-    DL[Datasets/DatasetLoader.py] --> Q1
+    U(["User at a terminal"]) --> CLI["CLIMainInterface.py<br/>menu loop"]
+    CLI -- "child process" --> Q1["Question1.py<br/>polynomial lists"]
+    CLI -- "child process" --> Q2a["Question2a.py<br/>FFT and SAT"]
+    CLI -- "child process" --> Q2b["Question2b.py<br/>recurrence"]
+    CLI -- "child process" --> Q3a["Question3a.py<br/>merge and quick sort"]
+    CLI -- "child process" --> Q3b["Question3b.py<br/>bucket sort"]
+    DS[("Datasets/*.txt<br/>1k to 1M numbers")] --> DL["DatasetLoader.py"]
+    DL --> Q1
     DL --> Q3a
     DL --> Q3b
-    DS[(Datasets/*.txt<br/>int & float, 1k to 1M)] --> DL
-    Q1 --> PNG1[Outputs/fast_hashlist_benchmark_avg_every_500.png]
-    Q2a --> CSV[Outputs/fft_results.csv<br/>Outputs/sat_results.csv<br/>Outputs/fft_vs_sat_benchmark.png]
-    Q3a --> T3a[Outputs/Question3aOutput.txt]
-    Q3b --> T3b[Outputs/Question3bOutput.txt]
+    Q1 --> OUT[("Outputs/<br/>charts, CSVs, sorted files")]
+    Q2a --> OUT
+    Q3a --> OUT
+    Q3b --> OUT
 ```
 
-Each question runs in its **own Python process**, launched with the same interpreter as the menu, so a crash or deep recursion in one benchmark never takes the menu down, and every script keeps working on its own.
+## Data flow
 
-## Quick start
+1. The menu reads a code and starts that program with the same Python interpreter. The child shares the terminal, so its prompts work as normal.
+2. Questions 1, 3a and 3b load numbers through `DatasetLoader`. Question 2a generates its own seeded inputs, and 2b asks for n.
+3. The program runs its algorithm between two clock readings and checks or summarises the result.
+4. Charts, CSVs and sorted lists are written to `Outputs/`, whichever folder you started from. Question 2b only prints.
+5. Control returns to the menu when the child exits, even if it crashed.
 
-Requires Python 3.9+ (tested on 3.11).
+[Full architecture](docs/architecture.md)
+
+## Engineering trade-offs
+
+| Choice | Benefit | Cost |
+| --- | --- | --- |
+| [One process per question](docs/decisions.md#adr-1-run-each-question-in-its-own-process) | A crash or deep recursion can't take down the menu | The menu ignores exit codes, and piped input doesn't reach the child |
+| [Two list structures behind one wrapper](docs/decisions.md#adr-2-keep-a-linked-list-and-mirror-it-into-an-array) | Meets the linked-list requirement and still shows O(1) updates | Double the memory, and the array loses the order |
+| [Swap instead of shift](docs/decisions.md#adr-3-swap-instead-of-shifting) | Insert and remove no longer depend on n | Positions change after an update |
+| [A time limit on SAT](docs/decisions.md#adr-4-stop-brute-force-sat-after-one-second) | The run ends in seconds rather than hours | No result beyond about 20 variables |
+| [√n buckets](docs/decisions.md#adr-5-use-n-buckets) | Little memory overhead, and buckets stay even on uniform data | The sort is O(n log n), not linear |
+| [Last-element pivot](docs/decisions.md#adr-6-use-lomuto-partitioning-with-the-last-element-as-pivot) | Short code that shows instability and the worst case | Very slow on sorted or repetitive data |
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Language | Python 3 standard library: `timeit`, `time`, `subprocess`, `csv`, `dataclasses`, `re`, `math`, `random` |
+| Charts | matplotlib 3.7 or newer, the only third-party package |
+| Tests | `unittest` (pytest can also collect them) |
+| Launcher | `run_cli.bat` on Windows |
+
+## Quickstart
+
+You need Python 3.9 or newer. The suite was tested on 3.11.
 
 ```powershell
 git clone https://github.com/nyx-ulrix/Stock-Analysis-Toolkit.git
@@ -71,71 +141,15 @@ pip install -r requirements.txt
 python CLIMainInterface.py
 ```
 
-On Windows you can also double-click `run_cli.bat` (it uses `.venv` if present, otherwise `python` on PATH).
+On Windows you can also double-click `run_cli.bat`. It uses `.venv` if there is one, otherwise the `python` on your PATH.
 
-Type a menu code (`1`, `2a`, `2b`, `3a`, `3b`, `A`, `Q`) and press Enter. Questions 3a and 3b list the datasets and ask for a number (1–8) or a filename.
+Type a code (`1`, `2a`, `2b`, `3a`, `3b`, `A` or `Q`) and press Enter. For a quick first look, choose `3b` and then dataset `5`. [Step-by-step tutorials](docs/tutorials.md)
 
-## Visual demo
+## Configuration
 
-Full screen recording (35 s, terminal): [docs/media/demo.mp4](docs/media/demo.mp4)
+There are no environment variables of its own, accounts or network calls. Benchmark sizes, trial counts and the SAT limit are constants near the bottom of each script; [the tuning table](docs/tutorials.md#how-to-tune-the-benchmarks) says which. Set matplotlib's `MPLBACKEND=Agg` to run Question 1 without opening a window.
 
-| Main menu | Bucket sort on 1,000,000 floats |
-|---|---|
-| ![Menu](docs/media/cli-menu.png) | ![Bucket sort](docs/media/bucket-sort-1m.png) |
-
-| Recurrence trace, T(n) = 3T(n/2) + log n | Merge sort (stable) vs quick sort (unstable) |
-|---|---|
-| ![Recurrence](docs/media/recurrence-trace.png) | ![Sorting](docs/media/merge-vs-quick-sort.png) |
-
-### Charts the suite produces
-
-**Q2a: FFT vs brute-force SAT** (`Outputs/fft_vs_sat_benchmark.png`). The FFT follows a scaled n log n curve, while SAT time doubles with every variable until it hits the 1 s timeout at around n = 20.
-
-![FFT vs SAT](Outputs/fft_vs_sat_benchmark.png)
-
-**Q1: FastHashList operations stay flat from n = 500 to 100,000** (`Outputs/fast_hashlist_benchmark_avg_every_500.png`), compared with the earlier linked-list `HashList`, where insert and remove grow linearly (`Outputs/hashlist_benchmark.png`).
-
-| FastHashList, O(1) amortized | HashList, O(n) insert/remove |
-|---|---|
-| ![FastHashList](Outputs/fast_hashlist_benchmark_avg_every_500.png) | ![HashList](Outputs/hashlist_benchmark.png) |
-
-## Results at a glance
-
-Measured on a Windows 11 laptop running CPython 3.11 (timings vary by machine and load):
-
-| Benchmark | Result |
-|---|---|
-| FFT, n = 131,072 | ≈ 1.5 s in pure Python; shape matches c · n log₂ n |
-| SAT, forced UNSAT | 1 ms at n = 10 → 356 ms at n = 18 → timeout (> 1 s) at n = 20 |
-| Bucket sort, 1M floats | ≈ 3–5 s, 1,000 buckets, largest bucket 1.10× average |
-| Merge vs quick sort, 10k records | quick sort ≈ 1–3× faster; merge stable = `True`, quick stable = `False` |
-| Merge vs quick sort, 1M int records (keys 0–999) | merge 23 s, quick 217 s: the many duplicate keys push Lomuto partitioning towards O(n²) |
-| FastHashList, n up to 100,000 | every operation stays around 10⁻⁶ s per op (flat) |
-
-## Project layout
-
-```
-CLIMainInterface.py        menu; runs each question as a subprocess
-run_cli.bat                Windows launcher
-Datasets/
-  DatasetLoader.py         shared loader: list files, parse numbers, count values
-  int{1000..1000000}.txt   integer datasets (values 0–999)
-  float{1000..1000000}.txt float datasets (values 0–1000, 3 dp)
-Question1/Question1.py     Node, FastHashList, HashList, HybridList, benchmark harness
-Question2/Question2a.py    FFT, SAT solver + generators, CSV + chart output
-Question2/Question2b.py    recurrence simulator
-Question3/Question3a.py    Record, merge sort, quick sort, stability check
-Question3/Question3b.py    bucket sort
-Outputs/                   generated CSVs, charts and sorted output files
-tests/test_algorithms.py   correctness tests for every algorithm
-docs/                      reference, tutorials, troubleshooting, media
-```
-
-## Tech stack
-
-- **Python 3** standard library: `timeit`, `time.perf_counter`, `subprocess`, `csv`, `dataclasses`, `re`, `math`, `random`
-- **matplotlib** for the benchmark charts (the only third-party dependency; pulls in numpy)
-- **unittest** for tests (pytest also discovers them)
+There is nothing to deploy: this is a local command-line program.
 
 ## Testing
 
@@ -143,13 +157,38 @@ docs/                      reference, tutorials, troubleshooting, media
 python -m unittest discover tests -v
 ```
 
-The tests check that `FastHashList` combines and cancels like terms with a consistent key index, that `HashList` keeps order through inserts and removes, that `HybridList`'s two views stay identical through 200 random operations, that the FFT matches a naive O(n²) DFT, the SAT solver's status and work counts, merge sort's sortedness and stability, that quick sort sorts but is unstable, and that bucket sort matches `sorted()` on a real dataset.
+Eight tests cover every algorithm except the Question 2b simulation. [What each one proves](docs/implementation.md#how-it-was-tested)
 
-## Further docs
+## Project structure
 
-- [docs/reference.md](docs/reference.md): API reference for every class and function
-- [docs/tutorials.md](docs/tutorials.md): walkthroughs and how-to guides (own datasets, tuning benchmarks, headless runs)
-- [docs/troubleshooting.md](docs/troubleshooting.md): troubleshooting and FAQ
+```
+CLIMainInterface.py        menu; runs each question as a child process
+run_cli.bat                Windows launcher
+Datasets/
+  DatasetLoader.py         lists files, parses numbers, counts values
+  int{1000..1000000}.txt   integers from 0 to 999
+  float{1000..1000000}.txt numbers from 0 to 1000, 3 decimal places
+Question1/Question1.py     Node, FastHashList, HashList, HybridList, benchmark
+Question2/Question2a.py    FFT, SAT solver and generators, CSV and chart output
+Question2/Question2b.py    recurrence simulator
+Question3/Question3a.py    Record, merge sort, quick sort, stability check
+Question3/Question3b.py    bucket sort
+Outputs/                   recorded CSVs, charts and sorted lists
+tests/test_algorithms.py   correctness tests
+docs/                      documentation and media
+```
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [implementation.md](docs/implementation.md) | Every algorithm step by step, with complexity, results and limitations |
+| [architecture.md](docs/architecture.md) | Processes, modules, data formats and error handling |
+| [decisions.md](docs/decisions.md) | The design decisions and what each one costs |
+| [reference.md](docs/reference.md) | Every class and function |
+| [tutorials.md](docs/tutorials.md) | First run, stability, complexity curves and how-to guides |
+| [development.md](docs/development.md) | Set-up, tests and adding a question |
+| [troubleshooting.md](docs/troubleshooting.md) | Common problems and FAQ |
 
 ## Credits
 

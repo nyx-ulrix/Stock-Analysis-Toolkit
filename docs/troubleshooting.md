@@ -16,7 +16,7 @@ This is expected and is the point of that question. The datasets have only 1,000
 Quick sort can recurse O(n) deep on sorted input. The script raises the recursion limit to 100,000 and catches `RecursionError`. On some platforms the C stack overflows before that limit and the process exits without a message. Use a smaller dataset, or raise the thread stack size if you are experimenting.
 
 ### Question 2b prints thousands of lines
-The trace prints 3^depth lines, so n = 128 prints about 9,000 lines and n = 1024 about 177,000. Stick to n ≤ 64 for readable output. Type `end` to return to the menu.
+There are 3^depth calls at each depth, so n = 128 prints 7,652 lines and n = 1024 prints 206,669. Stick to n ≤ 64 for readable output. Type `end` to return to the menu.
 
 ### `UnicodeEncodeError` when printing `✓`
 This can happen with output redirected on an old Windows code page. Set `PYTHONIOENCODING=utf-8` (or run in Windows Terminal).
@@ -28,7 +28,7 @@ Timings are wall-clock and affected by other load on the machine. Close other he
 Everything goes to `Outputs/` in the repository root, whichever folder you launch from.
 
 ### Why is the repo called Stock-Analysis-Toolkit?
-It is a leftover name. The project is a DSA benchmarking suite and contains no stock-market analysis.
+It is a leftover name. The project is a DSA benchmarking suite and contains no stock-market analysis. For that, see [stock-analysis-project](https://github.com/nyx-ulrix/stock-analysis-project).
 
 ### Does it need internet access or API keys?
 No. Everything runs locally with no network calls.

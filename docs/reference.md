@@ -1,5 +1,7 @@
 # API reference
 
+Signatures and behaviour of every class and function. For how the algorithms work, see [implementation.md](implementation.md).
+
 Every module can be imported or run on its own. Paths are relative to the repository root. To import a question module from your own code, put the root and the question's folder on `sys.path`, as `tests/test_algorithms.py` does.
 
 ## `CLIMainInterface.py`
@@ -78,7 +80,7 @@ Outputs: `Outputs/fft_results.csv`, `Outputs/sat_results.csv`, `Outputs/fft_vs_s
 
 `mrt_system_monitor(n, depth=0) → float` recurses three times on n//2 (track, power and signalling checks), adds a simulated log₂ n combine cost and prints an indented trace. `main()` asks for n repeatedly until you type `end`.
 
-The work follows T(n) = 3T(n/2) + log n. By the Master Theorem (a = 3, b = 2, f(n) = log n = O(n^(log₂3 − ε)), case 1), T(n) = Θ(n^log₂3) ≈ Θ(n^1.585). The trace prints 3^k lines at depth k, so n = 128 already prints about 9,000 lines.
+The work follows T(n) = 3T(n/2) + log n. By the Master Theorem (a = 3, b = 2, f(n) = log n = O(n^(log₂3 − ε)), case 1), T(n) = Θ(n^log₂3) ≈ Θ(n^1.585). The trace has 3^k calls at depth k. Each internal call prints five lines and each base case one, so n = 128 already prints 7,652 lines.
 
 ## `Question3/Question3a.py`: stability
 
@@ -86,7 +88,7 @@ The work follows T(n) = 3T(n/2) + log n. By the Master Theorem (a = 3, b = 2, f(
 |---|---|
 | `Record(key, id)` | Dataclass. `id` is the original position, used to detect stability. |
 | `merge_sort(arr, left, right)` | Top-down merge sort. `<=` takes from the left half on ties, so it is **stable**. |
-| `quicksort(arr, low, high)` | Lomuto partition with the last element as pivot. **Unstable**, and O(n²) on sorted or many-duplicate input. Recursion limit is raised to 100,000. |
+| `quicksort(arr, low, high)` | Lomuto partition with the last element as pivot. **Unstable**, and O(n²) on sorted or all-equal input, with a large extra cost on many duplicates. Recursion limit is raised to 100,000. |
 | `is_stable(sorted_arr) → bool` | True if ids are non-decreasing within every key. |
 | `run_and_report`, `test_with_datasets`, `print_summary` | Extra batch helpers (not called by `main`). |
 
@@ -94,6 +96,6 @@ The work follows T(n) = 3T(n/2) + log n. By the Master Theorem (a = 3, b = 2, f(
 
 ## `Question3/Question3b.py`: bucket sort
 
-`bucket_sort(input_list, verbose=False) → list` uses `max(2, ⌊√n⌋)` buckets, maps each value linearly over `[min, max]`, sorts each bucket of `(value, index)` tuples with Timsort and concatenates them. With `verbose=True` it prints bucket count, how many buckets are non-empty, the average and largest bucket, and load balance.
+`bucket_sort(input_list, verbose=False) → list` uses `max(2, ⌊√n⌋)` buckets, maps each value linearly over `[min, max]`, sorts each bucket of `(value, index)` tuples with Timsort and concatenates them. With this bucket count the sort is O(n log n) ([derivation](implementation.md#bucket-sort)). A list of 0 or 1 items is returned as is, not copied. With `verbose=True` it prints bucket count, how many buckets are non-empty, the average and largest bucket, and load balance.
 
 `main()` loads the dataset you pick, sorts it, checks the result is in order and writes it to `Outputs/Question3bOutput.txt`, one value per line.
