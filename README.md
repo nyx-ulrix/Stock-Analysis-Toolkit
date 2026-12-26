@@ -2,7 +2,7 @@
 
 **Classic data structures and algorithms written from scratch in Python, then timed against their Big-O claims.**
 
-[Implementation](docs/implementation.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions.md) · [API reference](docs/reference.md) · [Tutorials](docs/tutorials.md) · [Development](docs/development.md) · [Troubleshooting](docs/troubleshooting.md)
+[**Live demo**](https://dsa.liewjiaen.com) · [Implementation](docs/implementation.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions.md) · [API reference](docs/reference.md) · [Tutorials](docs/tutorials.md) · [Development](docs/development.md) · [Troubleshooting](docs/troubleshooting.md)
 
 ![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)
 ![matplotlib](https://img.shields.io/badge/matplotlib-3.7%2B-11557C)
