@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demo</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; --bg: #14161a; --line: #333944; --fg: #e4e7ec; --dim: #a3abb8; --go: #7fd1ae; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; }
+  header { display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 16px; margin: 0; }
+  header p { margin: 0; color: var(--dim); font-size: 13px; }
+  header div { flex: 1; min-width: 0; }
+  main { flex: 1; overflow: auto; padding: 12px 16px; }
+  #out { margin: 0; font: 13px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #out img { display: block; max-width: 100%; width: 840px; margin: 8px 0; border-radius: 4px; }
+  #out b { color: var(--go); font-weight: 600; }
+  form { display: flex; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
+  input { flex: 1; min-width: 0; font: 16px ui-monospace, Consolas, monospace; }
+  input, button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: #1d2026; color: inherit; }
+  button { font: inherit; cursor: pointer; white-space: nowrap; }
+  button:hover:enabled { border-color: var(--go); }
+  :disabled { opacity: .55; cursor: default; }
+  :focus-visible { outline: 2px solid var(--go); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1></h1><p id="about"></p></div>
+  <button id="restart" type="button">Restart</button>
+</header>
+<main tabindex="0" aria-label="Program output"><pre id="out" role="log"></pre></main>
+<form>
+  <input id="line" aria-label="Your answer" autocomplete="off" autocapitalize="off" spellcheck="false" disabled>
+  <button id="send" disabled>Enter</button>
+</form>
+<script src="config.js"></script>
+<script>
+const $ = (s) => document.querySelector(s), out = $("#out"), line = $("#line"), send = $("#send");
+document.title = $("h1").textContent = DEMO.title;
+$("#about").textContent = DEMO.about;
+let worker, signal, bytes;
+
+function add(node) {
+  const m = $("main"), atEnd = m.scrollHeight - m.scrollTop - m.clientHeight < 80;
+  out.append(node);
+  if (atEnd) m.scrollTop = m.scrollHeight;
+}
+function waiting(on) {
+  line.disabled = send.disabled = !on;
+  line.placeholder = on ? "Type here, then press Enter" : "Working...";
+  if (on) line.focus({ preventScroll: true });
+}
+function start() {
+  worker?.terminate();
+  out.textContent = "";
+  waiting(false);
+  if (!self.crossOriginIsolated) return add("This browser can't run the demo. Please try a current Chrome, Edge, Firefox or Safari.");
+  const shared = new SharedArrayBuffer(8 + 1024);
+  signal = new Int32Array(shared, 0, 2);
+  bytes = new Uint8Array(shared, 8);
+  worker = new Worker("worker.js", { type: "module" });
+  worker.onerror = () => add("\nThe demo could not start. Check your connection, then press Restart.\n");
+  worker.onmessage = ({ data }) => {
+    if (data.text) add(data.text);
+    if (data.clear) out.textContent = "";
+    if (data.input) waiting(true);
+    if (data.end) { waiting(false); line.placeholder = "Finished. Press Restart to run it again."; }
+    if (data.png) {
+      const img = new Image();
+      img.alt = "Chart drawn by the program";
+      img.onload = () => { $("main").scrollTop = $("main").scrollHeight; };
+      img.src = URL.createObjectURL(new Blob([data.png], { type: "image/png" }));
+      add(img);
+    }
+  };
+  worker.postMessage({ DEMO, shared });
+}
+$("form").onsubmit = (e) => {
+  e.preventDefault();
+  if (line.disabled) return;
+  const b = document.createElement("b");
+  b.textContent = line.value + "\n";
+  add(b);
+  const data = new TextEncoder().encode(line.value).slice(0, bytes.length);
+  bytes.set(data);
+  signal[1] = data.length;
+  line.value = "";
+  waiting(false);
+  Atomics.store(signal, 0, 1);
+  Atomics.notify(signal, 0);
+};
+$("#restart").onclick = start;
+start();
+</script>
+</body>
+</html>

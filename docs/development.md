@@ -16,6 +16,20 @@ Follow the [quickstart](../README.md#quickstart). matplotlib is the only depende
 
 Running a question overwrites its files in `Outputs/`. Those files are tracked by Git, so use `git checkout -- Outputs` if you don't want to keep the new results.
 
+## Browser demo
+
+`demo/` runs the program in a browser with [Pyodide](https://pyodide.org) (Python compiled to WebAssembly). The Python files are used as they are; nothing runs on a server.
+
+| File | What it does |
+| --- | --- |
+| `index.html` | Shows the output and charts, and takes the typed answers |
+| `worker.js` | Loads Pyodide from a CDN, copies in the project's files and runs the menu. `input()` waits for the page. A browser has no processes, so each question runs in the same worker, and the charts it saves are shown on the page |
+| `config.js` | Title, start file, settings and the list of files to load. Add new scripts or datasets here |
+| `serve.py` | Local preview: `python demo/serve.py`, then open the printed address |
+| `nginx.conf` and the root `Dockerfile` | Hosting. The two `Cross-Origin` headers are required; without them the page can't wait for input |
+
+The demo sets `BENCH_MAX_N=2000`, which stops Question 1 at 2,000 terms, and leaves out the 100,000 and 1,000,000 number datasets so every option finishes quickly.
+
 ## Conventions in the code
 
 - Each question is one self-contained file with a docstring that states the problem, the method and the expected complexity.

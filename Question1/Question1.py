@@ -697,6 +697,8 @@ if __name__ == "__main__":
     avg_tail_times = []
 
     # For each sample size (every 500 up to max_size), run all eligible datasets
+    # BENCH_MAX_N (set by the browser demo) stops the run at a smaller n
+    max_size = min(max_size, int(os.environ.get('BENCH_MAX_N', max_size)))
     for current_n in range(500, max_size + 1, 500):
         # Use any dataset whose length is at least current_n
         eligible = [(name, data, size)
